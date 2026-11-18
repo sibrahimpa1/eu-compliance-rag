@@ -39,7 +39,7 @@ def evaluate(retriever: Retriever, k_values=(1, 3, 5), split: str = "questions")
         arts = ranked_articles(res)
         ok = set(q["expected"]) | set(q.get("also_ok", []))
         first = next((i + 1 for i, a in enumerate(arts) if a in ok), None)
-        row = {"id": q["id"], "question": q["question"], "expected": q["expected"], "retrieved": arts[:5],
+        row = {"id": q["id"], "question": q["question"], "expected": q["expected"], "also_ok": q.get("also_ok", []), "retrieved": arts[:5],
                "rank": first, "regulations": res["regulations"]}
         for k in k_values:
             row[f"hit@{k}"] = first is not None and first <= k
