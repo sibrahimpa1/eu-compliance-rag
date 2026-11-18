@@ -56,7 +56,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: docker compose up (API + Qdrant)
-        run: docker compose up --build -d --wait --wait-timeout 600
+        run: docker compose up --build -d --wait --wait-timeout 1500
       - name: POST /ask returns a cited answer
         run: |
           curl -sf localhost:8000/health

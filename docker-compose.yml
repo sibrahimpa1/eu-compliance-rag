@@ -1,5 +1,5 @@
 # One command: docker compose up --build
-# The API indexes the corpus into Qdrant on first start (about a minute on a laptop CPU),
+# The API indexes the corpus into Qdrant on first start (a few minutes on a laptop CPU),
 # then serves POST /ask on http://localhost:8000. Docs: http://localhost:8000/docs
 services:
   qdrant:
@@ -27,7 +27,8 @@ services:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health')"]
       interval: 10s
       timeout: 5s
-      retries: 30
+      start_period: 15m
+      retries: 6
 
 volumes:
   qdrant_data:

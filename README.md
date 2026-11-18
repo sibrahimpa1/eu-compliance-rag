@@ -26,7 +26,7 @@ curl -s localhost:8000/ask -H 'content-type: application/json' \
   -d '{"question": "Do we need to appoint a data protection officer?"}'
 ```
 
-On first start the API embeds the corpus into Qdrant, which takes about a minute on a laptop
+On first start the API embeds the corpus into Qdrant, which takes a few minutes on a laptop
 CPU. Later starts reuse the stored vectors. With no API key the service still runs: it answers
 in extractive mode, quoting the top provisions instead of writing prose.
 
