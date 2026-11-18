@@ -1,0 +1,2045 @@
+[
+ {
+  "mode": "bm25",
+  "split": "questions",
+  "questions": 20,
+  "summary": {
+   "hit@1": 0.9,
+   "hit@3": 1.0,
+   "hit@5": 1.0,
+   "mrr": 0.942,
+   "cross_both@5": 1.0
+  },
+  "rows": [
+   {
+    "id": "Q01",
+    "question": "When can a small business rely on legitimate interests to process customer data?",
+    "expected": [
+     "GDPR:6"
+    ],
+    "retrieved": [
+     "GDPR:21",
+     "GDPR:22",
+     "GDPR:6",
+     "GDPR:35",
+     "GDPR:88"
+    ],
+    "rank": 3,
+    "regulations": [
+     "GDPR"
+    ],
+    "hit@1": false,
+    "hit@3": true,
+    "hit@5": true
+   },
+   {
+    "id": "Q02",
+    "question": "How long do we have to notify the supervisory authority after a personal data breach?",
+    "expected": [
+     "GDPR:33"
+    ],
+    "retrieved": [
+     "GDPR:33",
+     "GDPR:34"
+    ],
+    "rank": 1,
+    "regulations": [
+     "GDPR"
+    ],
+    "hit@1": true,
+    "hit@3": true,
+    "hit@5": true
+   },
+   {
+    "id": "Q03",
+    "question": "Do we need to appoint a data protection officer?",
+    "expected": [
+     "GDPR:37"
+    ],
+    "retrieved": [
+     "GDPR:37",
+     "GDPR:38"
+    ],
+    "rank": 1,
+    "regulations": [
+     "GDPR"
+    ],
+    "hit@1": true,
+    "hit@3": true,
+    "hit@5": true
+   },
+   {
+    "id": "Q04",
+    "question": "What does valid consent require?",
+    "expected": [
+     "GDPR:7",
+     "GDPR:4"
+    ],
+    "retrieved": [
+     "GDPR:7",
+     "GDPR:11",
+     "GDPR:8"
+    ],
+    "rank": 1,
+    "regulations": [
+     "GDPR"
+    ],
+    "hit@1": true,
+    "hit@3": true,
+    "hit@5": true
+   },
+   {
+    "id": "Q05",
+    "question": "Can a customer ask us to delete all the data we hold about them?",
+    "expected": [
+     "GDPR:17"
+    ],
+    "retrieved": [
+     "GDPR:17",
+     "AI Act:67",
+     "AI Act:78",
+     "GDPR:19",
+     "AI Act:57"
+    ],
+    "rank": 1,
+    "regulations": [
+     "GDPR",
+     "AI Act"
+    ],
+    "hit@1": true,
+    "hit@3": true,
+    "hit@5": true
+   },
+   {
+    "id": "Q06",
+    "question": "When is a data protection impact assessment required?",
+    "expected": [
+     "GDPR:35"
+    ],
+    "retrieved": [
+     "GDPR:35"
+    ],
+    "rank": 1,
+    "regulations": [
+     "GDPR"
+    ],
+    "hit@1": true,
+    "hit@3": true,
+    "hit@5": true
+   },
+   {
+    "id": "Q07",
+    "question": "Can we transfer personal data to a cloud provider in the United States?",
+    "expected": [
+     "GDPR:44",
+     "GDPR:45",
+     "GDPR:46"
+    ],
+    "retrieved": [
+     "GDPR:45",
+     "AI Act:2",
+     "GDPR:46",
+     "AI Act:60",
+     "AI Act:39"
+    ],
+    "rank": 1,
+    "regulations": [
+     "GDPR",
+     "AI Act"
+    ],
+    "hit@1": true,
+    "hit@3": true,
+    "hit@5": true
+   },
+   {
+    "id": "Q08",
+    "question": "What information must our privacy notice give when we collect data directly from the person?",
+    "expected": [
+     "GDPR:13"
+    ],
+    "retrieved": [
+     "GDPR:13",
+     "GDPR:4"
+    ],
+    "rank": 1,
+    "regulations": [
+     "GDPR"
+    ],
+    "hit@1": true,
+    "hit@3": true,
+    "hit@5": true
+   },
+   {
+    "id": "Q09",
+    "question": "What is the maximum fine under the GDPR?",
+    "expected": [
+     "GDPR:83"
+    ],
+    "retrieved": [
+     "GDPR:83",
+     "GDPR:84"
+    ],
+    "rank": 1,
+    "regulations": [
+     "GDPR"
+    ],
+    "hit@1": true,
+    "hit@3": true,
+    "hit@5": true
+   },
+   {
+    "id": "Q10",
+    "question": "Is health data treated differently from other personal data?",
+    "expected": [
+     "GDPR:9"
+    ],
+    "retrieved": [
+     "GDPR:9",
+     "GDPR:4"
+    ],
+    "rank": 1,
+    "regulations": [
+     "GDPR"
+    ],
+    "hit@1": true,
+    "hit@3": true,
+    "hit@5": true
+   },
+   {
+    "id": "Q11",
+    "question": "Can customers get a copy of the personal data we hold about them?",
+    "expected": [
+     "GDPR:15"
+    ],
+    "retrieved": [
+     "GDPR:15",
+     "GDPR:17",
+     "GDPR:13"
+    ],
+    "rank": 1,
+    "regulations": [
+     "GDPR"
+    ],
+    "hit@1": true,
+    "hit@3": true,
+    "hit@5": true
+   },
+   {
+    "id": "Q12",
+    "question": "Which AI practices are banned outright under the AI Act?",
+    "expected": [
+     "AI Act:5"
+    ],
+    "retrieved": [
+     "AI Act:5"
+    ],
+    "rank": 1,
+    "regulations": [
+     "AI Act"
+    ],
+    "hit@1": true,
+    "hit@3": true,
+    "hit@5": true
+   },
+   {
+    "id": "Q13",
+    "question": "Is an AI tool that screens job applicants considered high-risk?",
+    "expected": [
+     "AI Act:annex-III",
+     "AI Act:6"
+    ],
+    "retrieved": [
+     "AI Act:annex-III",
+     "AI Act:58",
+     "AI Act:6",
+     "AI Act:26",
+     "AI Act:27"
+    ],
+    "rank": 1,
+    "regulations": [
+     "AI Act"
+    ],
+    "hit@1": true,
+    "hit@3": true,
+    "hit@5": true
+   },
+   {
+    "id": "Q14",
+    "question": "What must we tell people when they talk to our AI chatbot?",
+    "expected": [
+     "AI Act:50"
+    ],
+    "retrieved": [
+     "AI Act:50",
+     "AI Act:annex-III",
+     "AI Act:5",
+     "AI Act:6",
+     "AI Act:recital-132"
+    ],
+    "rank": 1,
+    "regulations": [
+     "AI Act"
+    ],
+    "hit@1": true,
+    "hit@3": true,
+    "hit@5": true
+   },
+   {
+    "id": "Q15",
+    "question": "What obligations do deployers of high-risk AI systems have?",
+    "expected": [
+     "AI Act:26"
+    ],
+    "retrieved": [
+     "AI Act:26",
+     "GDPR:35"
+    ],
+    "rank": 1,
+    "regulations": [
+     "AI Act"
+    ],
+    "hit@1": true,
+    "hit@3": true,
+    "hit@5": true
+   },
+   {
+    "id": "Q16",
+    "question": "How does the AI Act define an AI system?",
+    "expected": [
+     "AI Act:3"
+    ],
+    "retrieved": [
+     "AI Act:3",
+     "AI Act:annex-V",
+     "AI Act:25",
+     "AI Act:6"
+    ],
+    "rank": 1,
+    "regulations": [
+     "AI Act"
+    ],
+    "hit@1": true,
+    "hit@3": true,
+    "hit@5": true
+   },
+   {
+    "id": "Q17",
+    "question": "Do our staff need AI literacy training?",
+    "expected": [
+     "AI Act:4"
+    ],
+    "retrieved": [
+     "AI Act:4",
+     "AI Act:66",
+     "AI Act:3",
+     "AI Act:95"
+    ],
+    "rank": 1,
+    "regulations": [
+     "AI Act"
+    ],
+    "hit@1": true,
+    "hit@3": true,
+    "hit@5": true
+   },
+   {
+    "id": "Q18",
+    "question": "What are the fines for using a prohibited AI practice?",
+    "expected": [
+     "AI Act:99"
+    ],
+    "retrieved": [
+     "AI Act:99",
+     "AI Act:100"
+    ],
+    "rank": 1,
+    "regulations": [
+     "AI Act"
+    ],
+    "hit@1": true,
+    "hit@3": true,
+    "hit@5": true
+   },
+   {
+    "id": "Q19",
+    "question": "What must providers of general-purpose AI models document and share?",
+    "expected": [
+     "AI Act:53"
+    ],
+    "retrieved": [
+     "AI Act:55",
+     "AI Act:53",
+     "AI Act:101",
+     "AI Act:54",
+     "AI Act:56"
+    ],
+    "rank": 2,
+    "regulations": [
+     "AI Act"
+    ],
+    "hit@1": false,
+    "hit@3": true,
+    "hit@5": true
+   },
+   {
+    "id": "Q20",
+    "question": "Can a high-risk AI system process sensitive personal data to detect bias, and what does the GDPR say about special categories of data?",
+    "expected": [
+     "AI Act:10",
+     "GDPR:9"
+    ],
+    "retrieved": [
+     "GDPR:9",
+     "AI Act:10",
+     "AI Act:3"
+    ],
+    "rank": 1,
+    "regulations": [
+     "GDPR",
+     "AI Act"
+    ],
+    "hit@1": true,
+    "hit@3": true,
+    "hit@5": true,
+    "both@5": true
+   }
+  ],
+  "out_of_scope": []
+ },
+ {
+  "mode": "bm25",
+  "split": "held_out",
+  "questions": 12,
+  "summary": {
+   "hit@1": 0.5,
+   "hit@3": 0.667,
+   "hit@5": 0.75,
+   "mrr": 0.59,
+   "cross_both@5": 1.0
+  },
+  "rows": [
+   {
+    "id": "H01",
+    "question": "Do we have to keep a record of our processing activities?",
+    "expected": [
+     "GDPR:30"
+    ],
+    "retrieved": [
+     "GDPR:30",
+     "AI Act:47",
+     "AI Act:52",
+     "AI Act:23"
+    ],
+    "rank": 1,
+    "regulations": [
+     "GDPR",
+     "AI Act"
+    ],
+    "hit@1": true,
+    "hit@3": true,
+    "hit@5": true
+   },
+   {
+    "id": "H02",
+    "question": "Can a person claim compensation for damage caused by a GDPR infringement?",
+    "expected": [
+     "GDPR:82"
+    ],
+    "retrieved": [
+     "GDPR:82",
+     "GDPR:62"
+    ],
+    "rank": 1,
+    "regulations": [
+     "GDPR"
+    ],
+    "hit@1": true,
+    "hit@3": true,
+    "hit@5": true
+   },
+   {
+    "id": "H03",
+    "question": "Can an online service decide automatically, without a human, whether to approve a loan?",
+    "expected": [
+     "GDPR:22"
+    ],
+    "retrieved": [
+     "GDPR:56",
+     "AI Act:14",
+     "GDPR:40",
+     "AI Act:82",
+     "GDPR:64"
+    ],
+    "rank": null,
+    "regulations": [
+     "GDPR",
+     "AI Act"
+    ],
+    "hit@1": false,
+    "hit@3": false,
+    "hit@5": false
+   },
+   {
+    "id": "H04",
+    "question": "At what age can a child consent to an online service on their own?",
+    "expected": [
+     "GDPR:8"
+    ],
+    "retrieved": [
+     "GDPR:8",
+     "GDPR:6",
+     "GDPR:7"
+    ],
+    "rank": 1,
+    "regulations": [
+     "GDPR"
+    ],
+    "hit@1": true,
+    "hit@3": true,
+    "hit@5": true
+   },
+   {
+    "id": "H05",
+    "question": "What must a contract with a processor include?",
+    "expected": [
+     "GDPR:28"
+    ],
+    "retrieved": [
+     "GDPR:28",
+     "GDPR:37",
+     "GDPR:46"
+    ],
+    "rank": 1,
+    "regulations": [
+     "GDPR"
+    ],
+    "hit@1": true,
+    "hit@3": true,
+    "hit@5": true
+   },
+   {
+    "id": "H06",
+    "question": "When does the AI Act start to apply?",
+    "expected": [
+     "AI Act:113"
+    ],
+    "retrieved": [
+     "AI Act:12",
+     "AI Act:36",
+     "AI Act:113",
+     "AI Act:5",
+     "AI Act:53"
+    ],
+    "rank": 3,
+    "regulations": [
+     "AI Act"
+    ],
+    "hit@1": false,
+    "hit@3": true,
+    "hit@5": true
+   },
+   {
+    "id": "H07",
+    "question": "Must high-risk AI systems be registered in an EU database?",
+    "expected": [
+     "AI Act:49",
+     "AI Act:71"
+    ],
+    "retrieved": [
+     "AI Act:71",
+     "AI Act:6",
+     "AI Act:26"
+    ],
+    "rank": 1,
+    "regulations": [
+     "AI Act"
+    ],
+    "hit@1": true,
+    "hit@3": true,
+    "hit@5": true
+   },
+   {
+    "id": "H08",
+    "question": "What human oversight does a high-risk AI system need?",
+    "expected": [
+     "AI Act:14"
+    ],
+    "retrieved": [
+     "AI Act:14",
+     "AI Act:26"
+    ],
+    "rank": 1,
+    "regulations": [
+     "AI Act"
+    ],
+    "hit@1": true,
+    "hit@3": true,
+    "hit@5": true
+   },
+   {
+    "id": "H09",
+    "question": "Do deepfakes need to be labelled?",
+    "expected": [
+     "AI Act:50"
+    ],
+    "retrieved": [
+     "AI Act:25",
+     "AI Act:52",
+     "AI Act:3",
+     "AI Act:112"
+    ],
+    "rank": null,
+    "regulations": [
+     "AI Act"
+    ],
+    "hit@1": false,
+    "hit@3": false,
+    "hit@5": false
+   },
+   {
+    "id": "H10",
+    "question": "Is emotion recognition at the workplace allowed?",
+    "expected": [
+     "AI Act:5"
+    ],
+    "retrieved": [
+     "AI Act:3",
+     "AI Act:50",
+     "AI Act:annex-III",
+     "AI Act:5",
+     "AI Act:26"
+    ],
+    "rank": 4,
+    "regulations": [
+     "AI Act"
+    ],
+    "hit@1": false,
+    "hit@3": false,
+    "hit@5": true
+   },
+   {
+    "id": "H11",
+    "question": "Does a bank deploying a high-risk AI system need a fundamental rights impact assessment?",
+    "expected": [
+     "AI Act:27"
+    ],
+    "retrieved": [
+     "GDPR:35",
+     "AI Act:27"
+    ],
+    "rank": 2,
+    "regulations": [
+     "GDPR",
+     "AI Act"
+    ],
+    "hit@1": false,
+    "hit@3": true,
+    "hit@5": true
+   },
+   {
+    "id": "H12",
+    "question": "If our AI system processes personal data, does the GDPR still apply alongside the AI Act?",
+    "expected": [
+     "AI Act:2",
+     "GDPR:2"
+    ],
+    "retrieved": [
+     "GDPR:4",
+     "AI Act:25",
+     "GDPR:11",
+     "AI Act:26",
+     "GDPR:9"
+    ],
+    "rank": null,
+    "regulations": [
+     "GDPR",
+     "AI Act"
+    ],
+    "hit@1": false,
+    "hit@3": false,
+    "hit@5": false,
+    "both@5": true
+   }
+  ],
+  "out_of_scope": []
+ },
+ {
+  "mode": "dense",
+  "split": "questions",
+  "questions": 20,
+  "summary": {
+   "hit@1": 0.9,
+   "hit@3": 1.0,
+   "hit@5": 1.0,
+   "mrr": 0.95,
+   "cross_both@5": 1.0,
+   "out_of_scope_refused": "4/4",
+   "in_scope_wrongly_refused": "0/20"
+  },
+  "rows": [
+   {
+    "id": "Q01",
+    "question": "When can a small business rely on legitimate interests to process customer data?",
+    "expected": [
+     "GDPR:6"
+    ],
+    "retrieved": [
+     "GDPR:21",
+     "GDPR:recital-47",
+     "GDPR:recital-46",
+     "GDPR:recital-70",
+     "GDPR:recital-13"
+    ],
+    "rank": 2,
+    "regulations": [
+     "GDPR"
+    ],
+    "hit@1": false,
+    "hit@3": true,
+    "hit@5": true
+   },
+   {
+    "id": "Q02",
+    "question": "How long do we have to notify the supervisory authority after a personal data breach?",
+    "expected": [
+     "GDPR:33"
+    ],
+    "retrieved": [
+     "GDPR:33",
+     "GDPR:34"
+    ],
+    "rank": 1,
+    "regulations": [
+     "GDPR"
+    ],
+    "hit@1": true,
+    "hit@3": true,
+    "hit@5": true
+   },
+   {
+    "id": "Q03",
+    "question": "Do we need to appoint a data protection officer?",
+    "expected": [
+     "GDPR:37"
+    ],
+    "retrieved": [
+     "GDPR:37",
+     "GDPR:38"
+    ],
+    "rank": 1,
+    "regulations": [
+     "GDPR"
+    ],
+    "hit@1": true,
+    "hit@3": true,
+    "hit@5": true
+   },
+   {
+    "id": "Q04",
+    "question": "What does valid consent require?",
+    "expected": [
+     "GDPR:7",
+     "GDPR:4"
+    ],
+    "retrieved": [
+     "GDPR:7",
+     "GDPR:8",
+     "GDPR:4"
+    ],
+    "rank": 1,
+    "regulations": [
+     "GDPR"
+    ],
+    "hit@1": true,
+    "hit@3": true,
+    "hit@5": true
+   },
+   {
+    "id": "Q05",
+    "question": "Can a customer ask us to delete all the data we hold about them?",
+    "expected": [
+     "GDPR:17"
+    ],
+    "retrieved": [
+     "GDPR:17",
+     "AI Act:60",
+     "AI Act:59",
+     "GDPR:19",
+     "AI Act:46"
+    ],
+    "rank": 1,
+    "regulations": [
+     "GDPR",
+     "AI Act"
+    ],
+    "hit@1": true,
+    "hit@3": true,
+    "hit@5": true
+   },
+   {
+    "id": "Q06",
+    "question": "When is a data protection impact assessment required?",
+    "expected": [
+     "GDPR:35"
+    ],
+    "retrieved": [
+     "GDPR:35"
+    ],
+    "rank": 1,
+    "regulations": [
+     "GDPR"
+    ],
+    "hit@1": true,
+    "hit@3": true,
+    "hit@5": true
+   },
+   {
+    "id": "Q07",
+    "question": "Can we transfer personal data to a cloud provider in the United States?",
+    "expected": [
+     "GDPR:44",
+     "GDPR:45",
+     "GDPR:46"
+    ],
+    "retrieved": [
+     "GDPR:45",
+     "AI Act:3",
+     "GDPR:46",
+     "AI Act:59",
+     "GDPR:4"
+    ],
+    "rank": 1,
+    "regulations": [
+     "GDPR",
+     "AI Act"
+    ],
+    "hit@1": true,
+    "hit@3": true,
+    "hit@5": true
+   },
+   {
+    "id": "Q08",
+    "question": "What information must our privacy notice give when we collect data directly from the person?",
+    "expected": [
+     "GDPR:13"
+    ],
+    "retrieved": [
+     "GDPR:13",
+     "GDPR:14"
+    ],
+    "rank": 1,
+    "regulations": [
+     "GDPR"
+    ],
+    "hit@1": true,
+    "hit@3": true,
+    "hit@5": true
+   },
+   {
+    "id": "Q09",
+    "question": "What is the maximum fine under the GDPR?",
+    "expected": [
+     "GDPR:83"
+    ],
+    "retrieved": [
+     "GDPR:83",
+     "GDPR:58"
+    ],
+    "rank": 1,
+    "regulations": [
+     "GDPR"
+    ],
+    "hit@1": true,
+    "hit@3": true,
+    "hit@5": true
+   },
+   {
+    "id": "Q10",
+    "question": "Is health data treated differently from other personal data?",
+    "expected": [
+     "GDPR:9"
+    ],
+    "retrieved": [
+     "GDPR:4",
+     "GDPR:9"
+    ],
+    "rank": 2,
+    "regulations": [
+     "GDPR"
+    ],
+    "hit@1": false,
+    "hit@3": true,
+    "hit@5": true
+   },
+   {
+    "id": "Q11",
+    "question": "Can customers get a copy of the personal data we hold about them?",
+    "expected": [
+     "GDPR:15"
+    ],
+    "retrieved": [
+     "GDPR:15",
+     "GDPR:20",
+     "GDPR:14"
+    ],
+    "rank": 1,
+    "regulations": [
+     "GDPR"
+    ],
+    "hit@1": true,
+    "hit@3": true,
+    "hit@5": true
+   },
+   {
+    "id": "Q12",
+    "question": "Which AI practices are banned outright under the AI Act?",
+    "expected": [
+     "AI Act:5"
+    ],
+    "retrieved": [
+     "AI Act:5"
+    ],
+    "rank": 1,
+    "regulations": [
+     "AI Act"
+    ],
+    "hit@1": true,
+    "hit@3": true,
+    "hit@5": true
+   },
+   {
+    "id": "Q13",
+    "question": "Is an AI tool that screens job applicants considered high-risk?",
+    "expected": [
+     "AI Act:annex-III",
+     "AI Act:6"
+    ],
+    "retrieved": [
+     "AI Act:annex-III",
+     "AI Act:6",
+     "AI Act:recital-57",
+     "AI Act:recital-54",
+     "AI Act:recital-73"
+    ],
+    "rank": 1,
+    "regulations": [
+     "AI Act"
+    ],
+    "hit@1": true,
+    "hit@3": true,
+    "hit@5": true
+   },
+   {
+    "id": "Q14",
+    "question": "What must we tell people when they talk to our AI chatbot?",
+    "expected": [
+     "AI Act:50"
+    ],
+    "retrieved": [
+     "AI Act:50",
+     "AI Act:3",
+     "AI Act:4",
+     "AI Act:recital-132",
+     "AI Act:14"
+    ],
+    "rank": 1,
+    "regulations": [
+     "AI Act"
+    ],
+    "hit@1": true,
+    "hit@3": true,
+    "hit@5": true
+   },
+   {
+    "id": "Q15",
+    "question": "What obligations do deployers of high-risk AI systems have?",
+    "expected": [
+     "AI Act:26"
+    ],
+    "retrieved": [
+     "AI Act:26"
+    ],
+    "rank": 1,
+    "regulations": [
+     "AI Act"
+    ],
+    "hit@1": true,
+    "hit@3": true,
+    "hit@5": true
+   },
+   {
+    "id": "Q16",
+    "question": "How does the AI Act define an AI system?",
+    "expected": [
+     "AI Act:3"
+    ],
+    "retrieved": [
+     "AI Act:3",
+     "AI Act:annex-IV",
+     "AI Act:82"
+    ],
+    "rank": 1,
+    "regulations": [
+     "AI Act"
+    ],
+    "hit@1": true,
+    "hit@3": true,
+    "hit@5": true
+   },
+   {
+    "id": "Q17",
+    "question": "Do our staff need AI literacy training?",
+    "expected": [
+     "AI Act:4"
+    ],
+    "retrieved": [
+     "AI Act:4",
+     "AI Act:3",
+     "AI Act:56",
+     "AI Act:50",
+     "AI Act:recital-20"
+    ],
+    "rank": 1,
+    "regulations": [
+     "AI Act"
+    ],
+    "hit@1": true,
+    "hit@3": true,
+    "hit@5": true
+   },
+   {
+    "id": "Q18",
+    "question": "What are the fines for using a prohibited AI practice?",
+    "expected": [
+     "AI Act:99"
+    ],
+    "retrieved": [
+     "AI Act:99",
+     "AI Act:100",
+     "AI Act:101",
+     "AI Act:5"
+    ],
+    "rank": 1,
+    "regulations": [
+     "AI Act"
+    ],
+    "hit@1": true,
+    "hit@3": true,
+    "hit@5": true
+   },
+   {
+    "id": "Q19",
+    "question": "What must providers of general-purpose AI models document and share?",
+    "expected": [
+     "AI Act:53"
+    ],
+    "retrieved": [
+     "AI Act:53",
+     "AI Act:54",
+     "AI Act:annex-XII"
+    ],
+    "rank": 1,
+    "regulations": [
+     "AI Act"
+    ],
+    "hit@1": true,
+    "hit@3": true,
+    "hit@5": true
+   },
+   {
+    "id": "Q20",
+    "question": "Can a high-risk AI system process sensitive personal data to detect bias, and what does the GDPR say about special categories of data?",
+    "expected": [
+     "AI Act:10",
+     "GDPR:9"
+    ],
+    "retrieved": [
+     "GDPR:9",
+     "AI Act:10",
+     "GDPR:recital-75",
+     "AI Act:recital-54",
+     "GDPR:22"
+    ],
+    "rank": 1,
+    "regulations": [
+     "GDPR",
+     "AI Act"
+    ],
+    "hit@1": true,
+    "hit@3": true,
+    "hit@5": true,
+    "both@5": true
+   }
+  ],
+  "out_of_scope": [
+   {
+    "id": "X01",
+    "question": "What VAT rate applies to digital services sold to consumers in Germany?",
+    "best_dense": 0.632,
+    "refused": true
+   },
+   {
+    "id": "X02",
+    "question": "How do I register a trademark for my company name in the EU?",
+    "best_dense": 0.66,
+    "refused": true
+   },
+   {
+    "id": "X03",
+    "question": "What is the statutory minimum wage in France?",
+    "best_dense": 0.638,
+    "refused": true
+   },
+   {
+    "id": "X04",
+    "question": "How many days of paid holiday must an employer give in Spain?",
+    "best_dense": 0.633,
+    "refused": true
+   }
+  ]
+ },
+ {
+  "mode": "dense",
+  "split": "held_out",
+  "questions": 12,
+  "summary": {
+   "hit@1": 0.583,
+   "hit@3": 0.917,
+   "hit@5": 0.917,
+   "mrr": 0.708,
+   "cross_both@5": 1.0
+  },
+  "rows": [
+   {
+    "id": "H01",
+    "question": "Do we have to keep a record of our processing activities?",
+    "expected": [
+     "GDPR:30"
+    ],
+    "retrieved": [
+     "GDPR:30",
+     "AI Act:12",
+     "AI Act:26"
+    ],
+    "rank": 1,
+    "regulations": [
+     "GDPR",
+     "AI Act"
+    ],
+    "hit@1": true,
+    "hit@3": true,
+    "hit@5": true
+   },
+   {
+    "id": "H02",
+    "question": "Can a person claim compensation for damage caused by a GDPR infringement?",
+    "expected": [
+     "GDPR:82"
+    ],
+    "retrieved": [
+     "GDPR:82"
+    ],
+    "rank": 1,
+    "regulations": [
+     "GDPR"
+    ],
+    "hit@1": true,
+    "hit@3": true,
+    "hit@5": true
+   },
+   {
+    "id": "H03",
+    "question": "Can an online service decide automatically, without a human, whether to approve a loan?",
+    "expected": [
+     "GDPR:22"
+    ],
+    "retrieved": [
+     "GDPR:61",
+     "AI Act:30",
+     "GDPR:22",
+     "AI Act:19",
+     "GDPR:7"
+    ],
+    "rank": 3,
+    "regulations": [
+     "GDPR",
+     "AI Act"
+    ],
+    "hit@1": false,
+    "hit@3": true,
+    "hit@5": true
+   },
+   {
+    "id": "H04",
+    "question": "At what age can a child consent to an online service on their own?",
+    "expected": [
+     "GDPR:8"
+    ],
+    "retrieved": [
+     "GDPR:8",
+     "GDPR:6",
+     "GDPR:12",
+     "GDPR:7"
+    ],
+    "rank": 1,
+    "regulations": [
+     "GDPR"
+    ],
+    "hit@1": true,
+    "hit@3": true,
+    "hit@5": true
+   },
+   {
+    "id": "H05",
+    "question": "What must a contract with a processor include?",
+    "expected": [
+     "GDPR:28"
+    ],
+    "retrieved": [
+     "GDPR:28"
+    ],
+    "rank": 1,
+    "regulations": [
+     "GDPR"
+    ],
+    "hit@1": true,
+    "hit@3": true,
+    "hit@5": true
+   },
+   {
+    "id": "H06",
+    "question": "When does the AI Act start to apply?",
+    "expected": [
+     "AI Act:113"
+    ],
+    "retrieved": [
+     "AI Act:112",
+     "AI Act:111",
+     "AI Act:113"
+    ],
+    "rank": 3,
+    "regulations": [
+     "AI Act"
+    ],
+    "hit@1": false,
+    "hit@3": true,
+    "hit@5": true
+   },
+   {
+    "id": "H07",
+    "question": "Must high-risk AI systems be registered in an EU database?",
+    "expected": [
+     "AI Act:49",
+     "AI Act:71"
+    ],
+    "retrieved": [
+     "AI Act:71",
+     "AI Act:6",
+     "AI Act:26",
+     "AI Act:49"
+    ],
+    "rank": 1,
+    "regulations": [
+     "AI Act"
+    ],
+    "hit@1": true,
+    "hit@3": true,
+    "hit@5": true
+   },
+   {
+    "id": "H08",
+    "question": "What human oversight does a high-risk AI system need?",
+    "expected": [
+     "AI Act:14"
+    ],
+    "retrieved": [
+     "AI Act:14",
+     "AI Act:26"
+    ],
+    "rank": 1,
+    "regulations": [
+     "AI Act"
+    ],
+    "hit@1": true,
+    "hit@3": true,
+    "hit@5": true
+   },
+   {
+    "id": "H09",
+    "question": "Do deepfakes need to be labelled?",
+    "expected": [
+     "AI Act:50"
+    ],
+    "retrieved": [
+     "AI Act:50",
+     "AI Act:6",
+     "AI Act:48",
+     "AI Act:27",
+     "AI Act:annex-VIII"
+    ],
+    "rank": 1,
+    "regulations": [
+     "AI Act"
+    ],
+    "hit@1": true,
+    "hit@3": true,
+    "hit@5": true
+   },
+   {
+    "id": "H10",
+    "question": "Is emotion recognition at the workplace allowed?",
+    "expected": [
+     "AI Act:5"
+    ],
+    "retrieved": [
+     "AI Act:50",
+     "AI Act:3",
+     "AI Act:5",
+     "AI Act:recital-44",
+     "AI Act:recital-18"
+    ],
+    "rank": 3,
+    "regulations": [
+     "AI Act"
+    ],
+    "hit@1": false,
+    "hit@3": true,
+    "hit@5": true
+   },
+   {
+    "id": "H11",
+    "question": "Does a bank deploying a high-risk AI system need a fundamental rights impact assessment?",
+    "expected": [
+     "AI Act:27"
+    ],
+    "retrieved": [
+     "GDPR:35",
+     "AI Act:27",
+     "GDPR:64",
+     "GDPR:66"
+    ],
+    "rank": 2,
+    "regulations": [
+     "GDPR",
+     "AI Act"
+    ],
+    "hit@1": false,
+    "hit@3": true,
+    "hit@5": true
+   },
+   {
+    "id": "H12",
+    "question": "If our AI system processes personal data, does the GDPR still apply alongside the AI Act?",
+    "expected": [
+     "AI Act:2",
+     "GDPR:2"
+    ],
+    "retrieved": [
+     "GDPR:6",
+     "AI Act:59",
+     "GDPR:29",
+     "GDPR:32"
+    ],
+    "rank": null,
+    "regulations": [
+     "GDPR",
+     "AI Act"
+    ],
+    "hit@1": false,
+    "hit@3": false,
+    "hit@5": false,
+    "both@5": true
+   }
+  ],
+  "out_of_scope": []
+ },
+ {
+  "mode": "hybrid",
+  "split": "questions",
+  "questions": 20,
+  "summary": {
+   "hit@1": 1.0,
+   "hit@3": 1.0,
+   "hit@5": 1.0,
+   "mrr": 1.0,
+   "cross_both@5": 1.0,
+   "out_of_scope_refused": "4/4",
+   "in_scope_wrongly_refused": "0/20"
+  },
+  "rows": [
+   {
+    "id": "Q01",
+    "question": "When can a small business rely on legitimate interests to process customer data?",
+    "expected": [
+     "GDPR:6"
+    ],
+    "retrieved": [
+     "GDPR:recital-47",
+     "GDPR:recital-69",
+     "GDPR:recital-113",
+     "GDPR:recital-13",
+     "GDPR:21"
+    ],
+    "rank": 1,
+    "regulations": [
+     "GDPR"
+    ],
+    "hit@1": true,
+    "hit@3": true,
+    "hit@5": true
+   },
+   {
+    "id": "Q02",
+    "question": "How long do we have to notify the supervisory authority after a personal data breach?",
+    "expected": [
+     "GDPR:33"
+    ],
+    "retrieved": [
+     "GDPR:33",
+     "GDPR:34"
+    ],
+    "rank": 1,
+    "regulations": [
+     "GDPR"
+    ],
+    "hit@1": true,
+    "hit@3": true,
+    "hit@5": true
+   },
+   {
+    "id": "Q03",
+    "question": "Do we need to appoint a data protection officer?",
+    "expected": [
+     "GDPR:37"
+    ],
+    "retrieved": [
+     "GDPR:37",
+     "GDPR:38"
+    ],
+    "rank": 1,
+    "regulations": [
+     "GDPR"
+    ],
+    "hit@1": true,
+    "hit@3": true,
+    "hit@5": true
+   },
+   {
+    "id": "Q04",
+    "question": "What does valid consent require?",
+    "expected": [
+     "GDPR:7",
+     "GDPR:4"
+    ],
+    "retrieved": [
+     "GDPR:7",
+     "GDPR:8"
+    ],
+    "rank": 1,
+    "regulations": [
+     "GDPR"
+    ],
+    "hit@1": true,
+    "hit@3": true,
+    "hit@5": true
+   },
+   {
+    "id": "Q05",
+    "question": "Can a customer ask us to delete all the data we hold about them?",
+    "expected": [
+     "GDPR:17"
+    ],
+    "retrieved": [
+     "GDPR:17",
+     "AI Act:78",
+     "AI Act:59",
+     "GDPR:19"
+    ],
+    "rank": 1,
+    "regulations": [
+     "GDPR",
+     "AI Act"
+    ],
+    "hit@1": true,
+    "hit@3": true,
+    "hit@5": true
+   },
+   {
+    "id": "Q06",
+    "question": "When is a data protection impact assessment required?",
+    "expected": [
+     "GDPR:35"
+    ],
+    "retrieved": [
+     "GDPR:35"
+    ],
+    "rank": 1,
+    "regulations": [
+     "GDPR"
+    ],
+    "hit@1": true,
+    "hit@3": true,
+    "hit@5": true
+   },
+   {
+    "id": "Q07",
+    "question": "Can we transfer personal data to a cloud provider in the United States?",
+    "expected": [
+     "GDPR:44",
+     "GDPR:45",
+     "GDPR:46"
+    ],
+    "retrieved": [
+     "GDPR:45",
+     "AI Act:10",
+     "GDPR:46",
+     "AI Act:recital-141",
+     "AI Act:78"
+    ],
+    "rank": 1,
+    "regulations": [
+     "GDPR",
+     "AI Act"
+    ],
+    "hit@1": true,
+    "hit@3": true,
+    "hit@5": true
+   },
+   {
+    "id": "Q08",
+    "question": "What information must our privacy notice give when we collect data directly from the person?",
+    "expected": [
+     "GDPR:13"
+    ],
+    "retrieved": [
+     "GDPR:13",
+     "GDPR:14",
+     "GDPR:4"
+    ],
+    "rank": 1,
+    "regulations": [
+     "GDPR"
+    ],
+    "hit@1": true,
+    "hit@3": true,
+    "hit@5": true
+   },
+   {
+    "id": "Q09",
+    "question": "What is the maximum fine under the GDPR?",
+    "expected": [
+     "GDPR:83"
+    ],
+    "retrieved": [
+     "GDPR:83",
+     "GDPR:58"
+    ],
+    "rank": 1,
+    "regulations": [
+     "GDPR"
+    ],
+    "hit@1": true,
+    "hit@3": true,
+    "hit@5": true
+   },
+   {
+    "id": "Q10",
+    "question": "Is health data treated differently from other personal data?",
+    "expected": [
+     "GDPR:9"
+    ],
+    "retrieved": [
+     "GDPR:9",
+     "GDPR:4"
+    ],
+    "rank": 1,
+    "regulations": [
+     "GDPR"
+    ],
+    "hit@1": true,
+    "hit@3": true,
+    "hit@5": true
+   },
+   {
+    "id": "Q11",
+    "question": "Can customers get a copy of the personal data we hold about them?",
+    "expected": [
+     "GDPR:15"
+    ],
+    "retrieved": [
+     "GDPR:15",
+     "GDPR:14",
+     "GDPR:16"
+    ],
+    "rank": 1,
+    "regulations": [
+     "GDPR"
+    ],
+    "hit@1": true,
+    "hit@3": true,
+    "hit@5": true
+   },
+   {
+    "id": "Q12",
+    "question": "Which AI practices are banned outright under the AI Act?",
+    "expected": [
+     "AI Act:5"
+    ],
+    "retrieved": [
+     "AI Act:5"
+    ],
+    "rank": 1,
+    "regulations": [
+     "AI Act"
+    ],
+    "hit@1": true,
+    "hit@3": true,
+    "hit@5": true
+   },
+   {
+    "id": "Q13",
+    "question": "Is an AI tool that screens job applicants considered high-risk?",
+    "expected": [
+     "AI Act:annex-III",
+     "AI Act:6"
+    ],
+    "retrieved": [
+     "AI Act:annex-III",
+     "AI Act:6",
+     "AI Act:recital-57",
+     "AI Act:recital-54",
+     "AI Act:recital-132"
+    ],
+    "rank": 1,
+    "regulations": [
+     "AI Act"
+    ],
+    "hit@1": true,
+    "hit@3": true,
+    "hit@5": true
+   },
+   {
+    "id": "Q14",
+    "question": "What must we tell people when they talk to our AI chatbot?",
+    "expected": [
+     "AI Act:50"
+    ],
+    "retrieved": [
+     "AI Act:50",
+     "AI Act:recital-132",
+     "AI Act:recital-17",
+     "AI Act:3",
+     "AI Act:4"
+    ],
+    "rank": 1,
+    "regulations": [
+     "AI Act"
+    ],
+    "hit@1": true,
+    "hit@3": true,
+    "hit@5": true
+   },
+   {
+    "id": "Q15",
+    "question": "What obligations do deployers of high-risk AI systems have?",
+    "expected": [
+     "AI Act:26"
+    ],
+    "retrieved": [
+     "AI Act:26"
+    ],
+    "rank": 1,
+    "regulations": [
+     "AI Act"
+    ],
+    "hit@1": true,
+    "hit@3": true,
+    "hit@5": true
+   },
+   {
+    "id": "Q16",
+    "question": "How does the AI Act define an AI system?",
+    "expected": [
+     "AI Act:3"
+    ],
+    "retrieved": [
+     "AI Act:3",
+     "AI Act:annex-IV",
+     "AI Act:82"
+    ],
+    "rank": 1,
+    "regulations": [
+     "AI Act"
+    ],
+    "hit@1": true,
+    "hit@3": true,
+    "hit@5": true
+   },
+   {
+    "id": "Q17",
+    "question": "Do our staff need AI literacy training?",
+    "expected": [
+     "AI Act:4"
+    ],
+    "retrieved": [
+     "AI Act:4",
+     "AI Act:3",
+     "AI Act:annex-III",
+     "AI Act:recital-20",
+     "AI Act:recital-56"
+    ],
+    "rank": 1,
+    "regulations": [
+     "AI Act"
+    ],
+    "hit@1": true,
+    "hit@3": true,
+    "hit@5": true
+   },
+   {
+    "id": "Q18",
+    "question": "What are the fines for using a prohibited AI practice?",
+    "expected": [
+     "AI Act:99"
+    ],
+    "retrieved": [
+     "AI Act:99",
+     "AI Act:100",
+     "AI Act:101"
+    ],
+    "rank": 1,
+    "regulations": [
+     "AI Act"
+    ],
+    "hit@1": true,
+    "hit@3": true,
+    "hit@5": true
+   },
+   {
+    "id": "Q19",
+    "question": "What must providers of general-purpose AI models document and share?",
+    "expected": [
+     "AI Act:53"
+    ],
+    "retrieved": [
+     "AI Act:53",
+     "AI Act:54",
+     "AI Act:recital-106"
+    ],
+    "rank": 1,
+    "regulations": [
+     "AI Act"
+    ],
+    "hit@1": true,
+    "hit@3": true,
+    "hit@5": true
+   },
+   {
+    "id": "Q20",
+    "question": "Can a high-risk AI system process sensitive personal data to detect bias, and what does the GDPR say about special categories of data?",
+    "expected": [
+     "AI Act:10",
+     "GDPR:9"
+    ],
+    "retrieved": [
+     "GDPR:9",
+     "AI Act:10",
+     "AI Act:50",
+     "AI Act:recital-70"
+    ],
+    "rank": 1,
+    "regulations": [
+     "GDPR",
+     "AI Act"
+    ],
+    "hit@1": true,
+    "hit@3": true,
+    "hit@5": true,
+    "both@5": true
+   }
+  ],
+  "out_of_scope": [
+   {
+    "id": "X01",
+    "question": "What VAT rate applies to digital services sold to consumers in Germany?",
+    "best_dense": 0.632,
+    "refused": true
+   },
+   {
+    "id": "X02",
+    "question": "How do I register a trademark for my company name in the EU?",
+    "best_dense": 0.66,
+    "refused": true
+   },
+   {
+    "id": "X03",
+    "question": "What is the statutory minimum wage in France?",
+    "best_dense": 0.638,
+    "refused": true
+   },
+   {
+    "id": "X04",
+    "question": "How many days of paid holiday must an employer give in Spain?",
+    "best_dense": 0.633,
+    "refused": true
+   }
+  ]
+ },
+ {
+  "mode": "hybrid",
+  "split": "held_out",
+  "questions": 12,
+  "summary": {
+   "hit@1": 0.667,
+   "hit@3": 0.833,
+   "hit@5": 0.833,
+   "mrr": 0.736,
+   "cross_both@5": 1.0
+  },
+  "rows": [
+   {
+    "id": "H01",
+    "question": "Do we have to keep a record of our processing activities?",
+    "expected": [
+     "GDPR:30"
+    ],
+    "retrieved": [
+     "GDPR:30",
+     "AI Act:26",
+     "AI Act:18",
+     "AI Act:19"
+    ],
+    "rank": 1,
+    "regulations": [
+     "GDPR",
+     "AI Act"
+    ],
+    "hit@1": true,
+    "hit@3": true,
+    "hit@5": true
+   },
+   {
+    "id": "H02",
+    "question": "Can a person claim compensation for damage caused by a GDPR infringement?",
+    "expected": [
+     "GDPR:82"
+    ],
+    "retrieved": [
+     "GDPR:82"
+    ],
+    "rank": 1,
+    "regulations": [
+     "GDPR"
+    ],
+    "hit@1": true,
+    "hit@3": true,
+    "hit@5": true
+   },
+   {
+    "id": "H03",
+    "question": "Can an online service decide automatically, without a human, whether to approve a loan?",
+    "expected": [
+     "GDPR:22"
+    ],
+    "retrieved": [
+     "GDPR:7",
+     "AI Act:30",
+     "GDPR:recital-64",
+     "AI Act:19",
+     "GDPR:recital-71"
+    ],
+    "rank": null,
+    "regulations": [
+     "GDPR",
+     "AI Act"
+    ],
+    "hit@1": false,
+    "hit@3": false,
+    "hit@5": false
+   },
+   {
+    "id": "H04",
+    "question": "At what age can a child consent to an online service on their own?",
+    "expected": [
+     "GDPR:8"
+    ],
+    "retrieved": [
+     "GDPR:8",
+     "GDPR:6",
+     "GDPR:7"
+    ],
+    "rank": 1,
+    "regulations": [
+     "GDPR"
+    ],
+    "hit@1": true,
+    "hit@3": true,
+    "hit@5": true
+   },
+   {
+    "id": "H05",
+    "question": "What must a contract with a processor include?",
+    "expected": [
+     "GDPR:28"
+    ],
+    "retrieved": [
+     "GDPR:28"
+    ],
+    "rank": 1,
+    "regulations": [
+     "GDPR"
+    ],
+    "hit@1": true,
+    "hit@3": true,
+    "hit@5": true
+   },
+   {
+    "id": "H06",
+    "question": "When does the AI Act start to apply?",
+    "expected": [
+     "AI Act:113"
+    ],
+    "retrieved": [
+     "AI Act:113",
+     "AI Act:98",
+     "AI Act:recital-179",
+     "AI Act:112",
+     "AI Act:111"
+    ],
+    "rank": 1,
+    "regulations": [
+     "AI Act"
+    ],
+    "hit@1": true,
+    "hit@3": true,
+    "hit@5": true
+   },
+   {
+    "id": "H07",
+    "question": "Must high-risk AI systems be registered in an EU database?",
+    "expected": [
+     "AI Act:49",
+     "AI Act:71"
+    ],
+    "retrieved": [
+     "AI Act:71",
+     "AI Act:6",
+     "AI Act:26",
+     "AI Act:49"
+    ],
+    "rank": 1,
+    "regulations": [
+     "AI Act"
+    ],
+    "hit@1": true,
+    "hit@3": true,
+    "hit@5": true
+   },
+   {
+    "id": "H08",
+    "question": "What human oversight does a high-risk AI system need?",
+    "expected": [
+     "AI Act:14"
+    ],
+    "retrieved": [
+     "AI Act:14",
+     "AI Act:26"
+    ],
+    "rank": 1,
+    "regulations": [
+     "AI Act"
+    ],
+    "hit@1": true,
+    "hit@3": true,
+    "hit@5": true
+   },
+   {
+    "id": "H09",
+    "question": "Do deepfakes need to be labelled?",
+    "expected": [
+     "AI Act:50"
+    ],
+    "retrieved": [
+     "AI Act:50",
+     "AI Act:6",
+     "AI Act:48",
+     "AI Act:27",
+     "AI Act:annex-VIII"
+    ],
+    "rank": 1,
+    "regulations": [
+     "AI Act"
+    ],
+    "hit@1": true,
+    "hit@3": true,
+    "hit@5": true
+   },
+   {
+    "id": "H10",
+    "question": "Is emotion recognition at the workplace allowed?",
+    "expected": [
+     "AI Act:5"
+    ],
+    "retrieved": [
+     "AI Act:50",
+     "AI Act:3",
+     "AI Act:5",
+     "AI Act:annex-III",
+     "AI Act:recital-18"
+    ],
+    "rank": 3,
+    "regulations": [
+     "AI Act"
+    ],
+    "hit@1": false,
+    "hit@3": true,
+    "hit@5": true
+   },
+   {
+    "id": "H11",
+    "question": "Does a bank deploying a high-risk AI system need a fundamental rights impact assessment?",
+    "expected": [
+     "AI Act:27"
+    ],
+    "retrieved": [
+     "GDPR:35",
+     "AI Act:27",
+     "GDPR:recital-84"
+    ],
+    "rank": 2,
+    "regulations": [
+     "GDPR",
+     "AI Act"
+    ],
+    "hit@1": false,
+    "hit@3": true,
+    "hit@5": true
+   },
+   {
+    "id": "H12",
+    "question": "If our AI system processes personal data, does the GDPR still apply alongside the AI Act?",
+    "expected": [
+     "AI Act:2",
+     "GDPR:2"
+    ],
+    "retrieved": [
+     "GDPR:11",
+     "AI Act:annex-V",
+     "GDPR:recital-18",
+     "AI Act:recital-63",
+     "GDPR:recital-68"
+    ],
+    "rank": null,
+    "regulations": [
+     "GDPR",
+     "AI Act"
+    ],
+    "hit@1": false,
+    "hit@3": false,
+    "hit@5": false,
+    "both@5": true
+   }
+  ],
+  "out_of_scope": []
+ }
+]

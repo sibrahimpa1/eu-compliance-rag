@@ -1,0 +1,76 @@
+{
+ "can i use legitimate interest to send marketing emails to my existing customers": {
+  "covered": true,
+  "answer": "Yes, legitimate interest can be your legal basis. The GDPR lists it as one of the lawful bases, and Recital 47 says direct marketing may be regarded as carried out for a legitimate interest. You still have to weigh it against your customers' interests and reasonable expectations. Every customer can object to direct marketing at any time, and once they do you must stop using their data for it. Note that the consent rules for sending marketing emails also come from the ePrivacy rules, which are outside these two texts.",
+  "citations": [
+   {
+    "id": "GDPR-article-6-1",
+    "quote": "processing is necessary for the purposes of the legitimate interests pursued by the controller or by a third party"
+   },
+   {
+    "id": "GDPR-recital-47",
+    "quote": "The processing of personal data for direct marketing purposes may be regarded as carried out for a legitimate interest"
+   },
+   {
+    "id": "GDPR-article-21-2",
+    "quote": "the data subject shall have the right to object at any time to processing of personal data concerning him or her for such marketing"
+   },
+   {
+    "id": "GDPR-article-21-3",
+    "quote": "the personal data shall no longer be processed for such purposes"
+   }
+  ]
+ },
+ "we want to use an ai tool to screen job applicants is it high risk and what do we have to do": {
+  "covered": true,
+  "answer": "Yes. AI used to filter job applications and evaluate candidates is listed in Annex III, and Article 6(2) makes every Annex III system high-risk. As the company using the tool you are a deployer. You must use it according to the provider's instructions for use, give human oversight to people with the competence, training and authority to do it, and, as an employer, tell workers' representatives and the affected workers before you start using it.",
+  "citations": [
+   {
+    "id": "AIAct-annex-III-4",
+    "quote": "AI systems intended to be used for the recruitment or selection of natural persons, in particular to place targeted job advertisements, to analyse and filter job applications, and to evaluate candidates"
+   },
+   {
+    "id": "AIAct-article-6-2",
+    "quote": "AI systems referred to in Annex III shall be considered to be high-risk"
+   },
+   {
+    "id": "AIAct-article-26-1",
+    "quote": "Deployers of high-risk AI systems shall take appropriate technical and organisational measures to ensure they use such systems in accordance with the instructions for use"
+   },
+   {
+    "id": "AIAct-article-26-2",
+    "quote": "Deployers shall assign human oversight to natural persons who have the necessary competence, training and authority"
+   },
+   {
+    "id": "AIAct-article-26-7",
+    "quote": "deployers who are employers shall inform workers’ representatives and the affected workers that they will be subject to the use of the high-risk AI system"
+   }
+  ]
+ },
+ "can our high risk ai system process sensitive personal data to detect bias and what does the gdpr say about it": {
+  "covered": true,
+  "answer": "Under the GDPR, processing special categories of data such as ethnic origin or health data is prohibited unless an exception in Article 9(2) applies. The AI Act adds a narrow permission: providers of high-risk AI systems may exceptionally process these data where it is strictly necessary for bias detection and correction, with appropriate safeguards. That permission comes on top of the GDPR, not instead of it, and it only applies if other data, including synthetic or anonymised data, would not work.",
+  "citations": [
+   {
+    "id": "GDPR-article-9-1",
+    "quote": "Processing of personal data revealing racial or ethnic origin"
+   },
+   {
+    "id": "GDPR-article-9-1",
+    "quote": "data concerning health or data concerning a natural person's sex life or sexual orientation shall be prohibited"
+   },
+   {
+    "id": "AIAct-article-10-5",
+    "quote": "the providers of such systems may exceptionally process special categories of personal data, subject to appropriate safeguards for the fundamental rights and freedoms of natural persons"
+   },
+   {
+    "id": "AIAct-article-10-5",
+    "quote": "In addition to the provisions set out in Regulations (EU) 2016/679 and (EU) 2018/1725 and Directive (EU) 2016/680"
+   },
+   {
+    "id": "AIAct-article-10-5",
+    "quote": "the bias detection and correction cannot be effectively fulfilled by processing other data, including synthetic or anonymised data"
+   }
+  ]
+ }
+}

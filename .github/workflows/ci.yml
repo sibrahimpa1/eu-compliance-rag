@@ -1,0 +1,67 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-24.04
+            python: "3.9"
+          - os: ubuntu-latest
+            python: "3.12"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+      - run: pip install pytest fastapi uvicorn httpx pydantic beautifulsoup4 lxml numpy
+      - name: Unit tests (no model download, no API key)
+        run: python -m pytest -q
+      - name: Corpus rebuilds from the committed EUR-Lex HTML
+        run: python -m lexrag.ingest --offline && git diff --exit-code data/corpus.json
+
+  eval:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: actions/cache@v4
+        with:
+          path: /home/runner/.cache/fastembed
+          key: fastembed-bge-small-en-v1.5
+      - run: pip install -r requirements.txt
+      - name: Retrieval eval (fails under 90% hit@5 on the 20 questions)
+        env:
+          FASTEMBED_CACHE_PATH: /home/runner/.cache/fastembed
+        run: python -m lexrag.evaluate --compare --json out/eval.json --min-hit5 0.9
+      - uses: actions/upload-artifact@v4
+        with:
+          name: eval-report
+          path: out/eval.json
+
+  docker:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: docker compose up (API + Qdrant)
+        run: docker compose up --build -d --wait --wait-timeout 600
+      - name: POST /ask returns a cited answer
+        run: |
+          curl -sf localhost:8000/health
+          curl -sf localhost:8000/ask -H 'content-type: application/json' \
+            -d '{"question": "How long do we have to notify the supervisory authority after a personal data breach?"}' | tee answer.json
+          python3 -c "import json; a=json.load(open('answer.json')); assert a['covered'] and any(c['article']=='33' for c in a['citations']), a"
+      - if: failure()
+        run: docker compose logs
