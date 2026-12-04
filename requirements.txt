@@ -1,5 +1,5 @@
-fastapi>=0.110,<1
-uvicorn>=0.29,<1
+fastapi>=0.110,<0.130
+uvicorn>=0.29,<0.40
 pydantic>=2.6,<3
 beautifulsoup4>=4.12,<5
 lxml>=5.0,<7
@@ -8,4 +8,4 @@ fastembed>=0.7,<0.8
 qdrant-client>=1.13,<1.14
 anthropic>=1.0,<2; python_version >= "3.10"
 openai>=1.40,<3
-httpx>=0.27,<1
+httpx>=0.27,<0.29

@@ -6,3 +6,4 @@ out/
 data/cache/
 *.egg-info/
 .DS_Store
+var/

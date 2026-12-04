@@ -41,16 +41,58 @@ def build(out: Path) -> Path:
                  "refs": [dict(r) for r in b[i].refs], "url": b[i].url} for i in CHUNK_EXAMPLES]
     stats = {"chunks": len(chunks), "sources": sources(),
              "kinds": {k: sum(1 for c in chunks if c.kind == k) for k in ("article", "recital", "annex")}}
-    data = json.dumps({"asks": asks, "reports": reports, "examples": examples, "stats": stats}, ensure_ascii=False)
+    data = json.dumps({"asks": asks, "reports": reports, "examples": examples, "stats": stats, "svc": svc_payload()}, ensure_ascii=False)
     html = TEMPLATE.replace("/*__DATA__*/null", data.replace("</", "<\\/"))
+    html = html.replace("/*__OPS__*/", (ROOT / "lexrag" / "web" / "ops.js").read_text(encoding="utf-8"))
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(html, encoding="utf-8")
     return out
 
 
+def svc_payload() -> dict:
+    """The service run (questions, review, library, the corrigendum, jobs, audit) for the Review and
+    Admin pages. Runs on keyword retrieval with recorded answers, so it is the same on every build."""
+    import time as _t
+
+    from .corpus import by_id
+    from .platform.logs import RECENT
+    from .retrieval import Retriever
+    from .service import AMENDED, USERS, demo_run
+    RECENT.clear()
+    svc = demo_run(retriever=Retriever(mode="bm25"))
+    when = lambda t: _t.strftime("%a %d %b %H:%M", _t.gmtime(t))  # noqa: E731
+    orig = by_id()
+    answers = []
+    for a in svc.answers():
+        x = a["answer"]
+        answers.append({"key": a["key"], "user": a["user"], "at": when(a["at"]), "question": a["question"], "status": a["_status"],
+                        "reasons": a["reasons"], "covered": x["covered"], "reviewed_by": a.get("reviewed_by") or x.get("reviewed_by"),
+                        "note": a.get("note", ""), "rejected": len(x.get("rejected_citations", [])),
+                        "citations": [{k: c[k] for k in ("id", "label", "regulation", "supporting_text")} for c in x["citations"]]})
+    jobs = svc.jobs.list(limit=1000)
+    failed = {r["job"]: r["error"] for r in RECENT if r.get("msg") == "job failed"}
+    kinds = {}
+    for j in jobs:
+        k = kinds.setdefault(j["kind"], {"kind": j["kind"], "done": 0, "retried": 0, "dead": 0})
+        k["done"] += j["status"] == "done"
+        k["retried"] += j["attempts"] > 1
+        k["dead"] += j["status"] == "dead"
+    return {
+        "answers": answers, "users": USERS, "roles": svc.roles.matrix(), "integrations": svc.integrations(),
+        "changes": [{"id": cid, "label": orig[cid].label, "title": orig[cid].title, "before": orig[cid].text, "after": AMENDED[cid]} for cid in sorted(AMENDED)],
+        "library": [{"question": l["question"], "status": l["_status"], "reviewed_by": l["reviewed_by"]} for l in svc.s.list("library")],
+        "kinds": sorted(kinds.values(), key=lambda k: k["kind"]), "counts": svc.jobs.counts(),
+        "notable": [{"id": j["id"], "kind": j["kind"], "attempts": j["attempts"], "status": j["status"], "error": j["last_error"] or failed.get(j["id"]),
+                     "at": when(j["created_at"])} for j in reversed(jobs) if j["attempts"] > 1 or j["status"] != "done"],
+        "audit": [{"at": when(e["at"]), "actor": e["actor"], "action": e["action"], "target": e["target"], "detail": e["detail"], "hash": e["hash"][:10]}
+                  for e in svc.audit.entries(limit=200)],
+        "verify": svc.audit.verify(), "logs": [{k: v for k, v in r.items() if k != "ts"} for r in RECENT][-16:],
+    }
+
+
 TEMPLATE = r"""<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>EU compliance assistant: GDPR + AI Act RAG demo</title>
+<title>Clause: GDPR and AI Act compliance assistant</title>
 <style>
 :root{--bg:#f5f4f0;--panel:#fff;--ink:#16171d;--muted:#666359;--line:#e4e1d8;--accent:#1d4ed8;--accent-soft:#e8eefc;
 --ok:#15803d;--ok-soft:#e7f5ec;--warn:#a16207;--warn-soft:#fdf4dc;--bad:#b91c1c;--bad-soft:#fdeaea;--code:#f2f1ec;--gdpr:#0f766e;--gdpr-soft:#e3f4f1;--ai:#7c3aed;--ai-soft:#f0eafd}
@@ -83,11 +125,19 @@ code{font:13px ui-monospace,Menlo,monospace;background:var(--code);padding:1px 5
 .chain{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0}.chain span{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:8px 12px;font-size:13.5px}.chain i{font-style:normal;color:var(--muted);align-self:center}
 .retr li{font-size:13.5px}
 @media (max-width:900px){.grid{grid-template-columns:1fr}.kpis{grid-template-columns:repeat(2,1fr)}main{padding:18px 16px 40px}header{padding:12px 16px}}
+.rv .rvh,.panel .rvh{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:6px}
+.why{margin:4px 0 8px;padding-left:18px;font-size:13.5px;color:var(--warn)}.cits{display:flex;flex-wrap:wrap;gap:6px}.ct{font-size:12.5px;border:1px solid var(--line);border-radius:8px;padding:3px 8px;background:#fcfcfa}.ct.bad{color:var(--bad);border-color:var(--bad-soft)}
+.diff{font-size:13.5px;background:var(--code);border-radius:8px;padding:8px 10px;margin:6px 0}mark.del{background:var(--bad-soft);color:var(--bad);text-decoration:line-through}mark.ins{background:var(--ok-soft);color:var(--ok)}
+.kpis.five{grid-template-columns:repeat(5,minmax(0,1fr))}.grid2{display:grid;grid-template-columns:1fr 1fr;gap:16px;align-items:start}.grid2>*{min-width:0}
+table.tt{border:0;border-radius:0}table.tt th.c,table.tt td.c{text-align:center}.okc{color:var(--ok)}.badc{color:var(--bad)}
+.jr{padding:7px 0;border-top:1px solid var(--line);font-size:13.5px}.ar{display:grid;grid-template-columns:130px 150px 1fr 96px;gap:10px;padding:7px 0;border-top:1px solid var(--line);font-size:13.5px}
+@media (max-width:900px){.grid2{grid-template-columns:1fr}.kpis.five{grid-template-columns:repeat(2,1fr)}}
 </style></head><body>
 <div class="banner">Demo on the official EUR-Lex texts of the GDPR and the EU AI Act. Answers shown are recorded; retrieval, citation checks and the eval are real.</div>
-<header><div class="brand">EU compliance assistant<small>GDPR + EU AI Act answers with article citations</small></div>
-<nav id="nav"><a href="#ask">Ask</a><a href="#eval">Accuracy</a><a href="#chunking">Chunking</a><a href="#api">API</a></nav></header>
+<header><div class="brand">Clause<small>EU compliance assistant: GDPR and AI Act answers with verified citations</small></div>
+<nav id="nav"><a href="#ask">Ask</a><a href="#review">Review</a><a href="#eval">Accuracy</a><a href="#chunking">Chunking</a><a href="#admin">Admin</a><a href="#api">API</a></nav></header>
 <main id="app"></main>
+<script>/*__OPS__*/</script>
 <script>
 const D=/*__DATA__*/null;
 const esc=s=>String(s==null?"":s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -139,7 +189,7 @@ function api(){
   <div class="panel"><h3>Response</h3><pre>${esc(JSON.stringify({question:a.question,covered:a.covered,answer:a.answer,citations:a.citations.slice(0,2),regulations:a.regulations,disclaimer:a.disclaimer},null,2))}</pre></div>`;
 }
 function render(){const h=decodeURIComponent(location.hash.slice(1))||"ask";const [v,arg]=h.split("/");
-  const views={ask:()=>ask(arg),eval:evalv,chunking,api};document.getElementById("app").innerHTML=(views[v]||views.ask)();
+  const views={ask:()=>ask(arg),review:()=>OPS.review(D,esc,regPill),eval:evalv,chunking,admin:()=>OPS.admin(D,esc),api};document.getElementById("app").innerHTML=(views[v]||views.ask)();
   document.querySelectorAll("#nav a").forEach(a=>a.classList.toggle("on",a.getAttribute("href")==="#"+(views[v]?v:"ask")));window.scrollTo(0,0)}
 window.addEventListener("hashchange",render);render();
 </script></body></html>

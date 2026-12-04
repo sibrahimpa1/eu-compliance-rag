@@ -1,4 +1,4 @@
-# EU compliance assistant: GDPR + AI Act RAG with verified citations
+# Clause: GDPR and EU AI Act compliance assistant (RAG with verified citations)
 
 A retrieval-augmented question-answering service for small businesses. It ingests the official
 EUR-Lex texts of the GDPR and the EU AI Act, splits them along their legal structure, and
@@ -13,6 +13,36 @@ not legal advice" note.
 Open-source MVP. Its only data is public EU legislation, and it contains no client code.
 
 ![Answer with citations](docs/screenshots/ask.png)
+
+## The service
+
+Around `/ask` is a small production-shaped service (`lexrag/service.py`, `lexrag/platform/`), shown on the demo's **Review** and **Admin** pages:
+
+- **Questions as jobs.** Each question is a background job keyed by asker, question and day, so a double submit is answered once and a model outage retries with backoff. Every answer is audited with what it cited and any quote that failed the check.
+- **A review queue decided by code.** An answer goes to the compliance lead when it isn't covered, when a citation failed the quote check, or when it cites a high-stakes provision (AI Act Article 5, Article 6 or Annex III; GDPR Article 9 or 22). Nobody approves the answer to their own question.
+- **An answer library.** An approved answer is reused for the same question without a model call, and every quote in it is checked again against the current text first.
+- **A watch on the official texts.** A nightly job compares EUR-Lex with the index provision by provision. A changed provision is re-indexed on its own job, and every reviewed answer citing it is marked stale and goes back for review, with its quotes checked against the new wording. The demo replays a corrigendum to AI Act Articles 4 and 26(2).
+- **Roles and a hash-chained audit log.** Each entry carries the hash of the one before, so an edited or deleted entry breaks the chain.
+- **Adapters with mocks** for EUR-Lex, Claude, Qdrant and Slack, **structured JSON logs**, and SQLite for the service's own state (`LEXRAG_DB`).
+
+![Review: the queue, decisions and the corrigendum](docs/screenshots/review.png)
+
+| Role | Can |
+|---|---|
+| Employee | Ask |
+| Compliance lead | Ask, approve or reject answers (not their own), run the text check |
+| Admin | Run the text check, manage the error queue and settings |
+| Auditor | Read everything, including the audit log |
+
+| Endpoint | What it does |
+|---|---|
+| `POST /ask` | One grounded answer, statelessly |
+| `POST /api/questions` | Answer through the service: library, review rules, audit (`X-User` stands in for SSO) |
+| `GET /api/answers`, `/api/review`, `/api/library` | The question log, the review queue, approved answers |
+| `POST /api/review/{key}/approve\|reject` | Compliance lead only |
+| `POST /api/texts/check` | Compare EUR-Lex with the index; changed provisions re-index |
+| `GET /api/jobs`, `/api/errors`, `/api/audit`, `/api/logs`, `/health` | Admin |
+| `POST /api/errors/{job}/retry\|drop`, `PUT /api/settings/{key}`, `POST /api/worker/run` | Admin |
 
 ## Run it
 
