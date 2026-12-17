@@ -12,6 +12,7 @@ RUN python -c "from fastembed import TextEmbedding; TextEmbedding('BAAI/bge-smal
 COPY lexrag ./lexrag
 COPY data/corpus.json data/replay.json ./data/
 COPY data/raw ./data/raw
+COPY data/workspace ./data/workspace
 COPY evals ./evals
 
 EXPOSE 8000
