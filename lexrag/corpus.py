@@ -15,7 +15,7 @@ REGULATIONS = ("GDPR", "AI Act")
 class Chunk:
     id: str
     regulation: str
-    kind: str          # article | recital | annex
+    kind: str          # article | recital | annex | clause (a workspace document)
     number: str
     paragraph: str
     point: str
@@ -30,6 +30,8 @@ class Chunk:
         """How a lawyer would cite it: 'GDPR Article 6(1)(f)', 'AI Act Annex III point 4', 'GDPR Recital 47'."""
         if self.kind == "recital":
             return f"{self.regulation} Recital {self.number}"
+        if self.kind == "clause":
+            return f"{self.regulation} §{self.number}" + (f".{self.paragraph}" if self.paragraph else "")
         if self.kind == "annex":
             return f"{self.regulation} Annex {self.number}" + (f" point {self.paragraph}" if self.paragraph else "")
         return (f"{self.regulation} Article {self.number}" + (f"({self.paragraph})" if self.paragraph else "")

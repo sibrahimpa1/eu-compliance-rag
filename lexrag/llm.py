@@ -90,6 +90,9 @@ class ReplayLLM(LLM):
         if rec is None:
             return self.fallback.answer(system, question, sources, schema, mapping)
         ids = {c.id: sid for sid, c in mapping.items()}
+        if "variants" in rec:
+            # recorded per scope: the first recording whose sources were all in front of the model
+            rec = next((v for v in rec["variants"] if all(c["id"] in ids for c in v["citations"])), rec["variants"][-1])
         cites = [{"source": ids.get(c["id"], c["id"]), "quote": c["quote"]} for c in rec["citations"]]
         return {"covered": rec["covered"], "answer": rec["answer"], "citations": cites}
 

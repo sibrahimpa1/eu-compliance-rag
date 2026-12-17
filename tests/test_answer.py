@@ -73,11 +73,14 @@ def test_extractive_mode_always_cites_real_text():
 
 
 def test_recorded_answers_quote_their_provisions_exactly():
+    from lexrag.workspace import Workspace
+    texts = {**{k: v.text for k, v in B.items()}, **{c.id: c.text for c in Workspace().chunks}}
     records = json.loads(REPLAY.read_text())
-    assert len(records) == 3
+    assert len(records) == 5
     for rec in records.values():
-        for c in rec["citations"]:
-            assert c["quote"] in B[c["id"]].text, c
+        for v in rec.get("variants", [rec]):
+            for c in v["citations"]:
+                assert c["quote"] in texts[c["id"]], c
 
 
 def test_replay_validates_through_the_same_checker():

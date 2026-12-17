@@ -123,8 +123,9 @@ def test_demo_is_deterministic():
     assert a.audit.verify()["ok"] and not a.jobs.list("dead")
 
 
-def test_api_service_routes():
+def test_api_service_routes(monkeypatch):
     from lexrag.api import app
+    monkeypatch.setenv("LEXRAG_TRUST_X_USER", "1")   # behind an SSO proxy
     with TestClient(app) as c:
         r = c.post("/api/questions", json={"question": HIRE}, headers={"X-User": "ana"})
         assert r.status_code == 200 and r.json()["answer"]["_status"] == "in review"

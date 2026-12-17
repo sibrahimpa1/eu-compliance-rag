@@ -61,6 +61,7 @@ GLOSSARY = {
     "marketing": "direct marketing legitimate interests",
     "legitimate interest": "lawfulness of processing necessary for the purposes of the legitimate interests pursued by the controller",
     "have to do": "obligations of deployers of high-risk AI systems",
+    "how long do we keep": "personal data kept in a form which permits identification for no longer than is necessary",
     "what do we need to do": "obligations of deployers of high-risk AI systems",
 }
 

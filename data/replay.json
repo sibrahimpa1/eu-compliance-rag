@@ -72,5 +72,59 @@
     "quote": "the bias detection and correction cannot be effectively fulfilled by processing other data, including synthetic or anonymised data"
    }
   ]
+ },
+ "how long do we keep cvs of candidates we don t hire": {
+  "covered": true,
+  "answer": "Six months after the role is filled. Our Data Retention Policy says CVs and application data of candidates who are not hired are deleted then, unless the candidate agrees to stay in the talent pool. That fits the GDPR's storage limitation principle: personal data may be kept only as long as it is needed for the purpose it was collected for, here the recruitment.",
+  "citations": [
+   {
+    "id": "ws-retention-1-2",
+    "quote": "CVs and application data of candidates who are not hired are deleted 6 months after the role is filled"
+   },
+   {
+    "id": "GDPR-article-5-1",
+    "quote": "kept in a form which permits identification of data subjects for no longer than is necessary for the purposes for which the personal data are processed"
+   }
+  ]
+ },
+ "how quickly must our analytics vendor tell us about a data breach and how fast do we have to notify the authority": {
+  "variants": [
+   {
+    "covered": true,
+    "answer": "Brightline Analytics must tell us within 48 hours of becoming aware of a breach (DPA clause 7.1). We then have 72 hours from becoming aware of it to notify the supervisory authority, where feasible, under GDPR Article 33(1). Note that our Data Retention Policy §3.1 gives the Data Protection Officer 5 working days from confirmation, which can run past the 72 hours; the obligation map flags it as a conflict.",
+    "citations": [
+     {
+      "id": "ws-dpa-brightline-7-1",
+      "quote": "The Processor shall notify the Controller of a personal data breach within 48 hours of becoming aware of it"
+     },
+     {
+      "id": "GDPR-article-33-1",
+      "quote": "not later than 72 hours after having become aware of it, notify the personal data breach to the supervisory authority"
+     },
+     {
+      "id": "ws-retention-3-1",
+      "quote": "notifies the supervisory authority of a personal data breach within 5 working days of the breach being confirmed"
+     }
+    ]
+   },
+   {
+    "covered": true,
+    "answer": "Under the GDPR a processor must tell the controller without undue delay after becoming aware of a breach; your vendor contract may set a fixed deadline, but it isn't in the collections you can read. We then have 72 hours from becoming aware of the breach to notify the supervisory authority, where feasible. Our Data Retention Policy §3.1 gives the Data Protection Officer 5 working days, which can run past the 72 hours.",
+    "citations": [
+     {
+      "id": "GDPR-article-33-2",
+      "quote": "The processor shall notify the controller without undue delay after becoming aware of a personal data breach"
+     },
+     {
+      "id": "GDPR-article-33-1",
+      "quote": "not later than 72 hours after having become aware of it, notify the personal data breach to the supervisory authority"
+     },
+     {
+      "id": "ws-retention-3-1",
+      "quote": "notifies the supervisory authority of a personal data breach within 5 working days of the breach being confirmed"
+     }
+    ]
+   }
+  ]
  }
 }
