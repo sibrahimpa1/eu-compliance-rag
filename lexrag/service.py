@@ -267,6 +267,8 @@ class Service:
         """Signed change notice from the document source. Valid signature, five-minute window, each
         event once; the document is re-ingested on its own job."""
         try:
+            if not self.docs_secret:
+                raise BadSignature("the document webhook has no secret configured (DOCS_WEBHOOK_SECRET)")
             verify(signature, body, self.docs_secret, self.s.clock())
         except BadSignature as e:
             self.audit.record("webhook", "refused", "webhook:documents", {"why": str(e)})

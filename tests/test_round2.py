@@ -167,6 +167,13 @@ def test_signed_document_webhook_reingests_once_and_moves_the_map():
         s.obligations("ana")
 
 
+def test_document_webhook_refuses_without_a_secret():
+    s = Service(Store(clock=Clock()), retriever=Retriever(mode="bm25"), docs_secret=None)
+    body = json.dumps({"event_id": "e1", "document": AI_POLICY_V2}).encode()
+    with pytest.raises(BadSignature):
+        s.document_webhook(body, sign("", s.s.clock(), body))
+
+
 def test_malformed_document_is_refused_before_the_job():
     s = svc()
     with pytest.raises(ParseError):
@@ -248,6 +255,7 @@ def test_asked_before_points_at_the_reviewed_answer():
 def test_api_needs_a_key_and_enforces_team_access(monkeypatch):
     from lexrag.api import app
     monkeypatch.delenv("LEXRAG_TRUST_X_USER", raising=False)
+    monkeypatch.setenv("DOCS_WEBHOOK_SECRET", "whsec_test_docs")
     with TestClient(app) as cl:
         from lexrag.api import state
         svc_ = state["svc"]

@@ -46,7 +46,7 @@ async def lifespan(app: FastAPI):
     if db != ":memory:":
         os.makedirs(os.path.dirname(db) or ".", exist_ok=True)
     svc = Service(Store(db), retriever, state["answerer"].llm,
-                  docs_secret=os.environ.get("DOCS_WEBHOOK_SECRET") or "whsec_docs_demo",
+                  docs_secret=os.environ.get("DOCS_WEBHOOK_SECRET") or None,
                   out_secret=os.environ.get("CLAUSE_WEBHOOK_SECRET") or "whsec_out_demo")
     if os.environ.get("LEXRAG_BOOTSTRAP_ADMIN_KEY"):
         svc.keys.issue("ida", "bootstrap", actor="system", token=os.environ["LEXRAG_BOOTSTRAP_ADMIN_KEY"])
