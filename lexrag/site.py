@@ -141,7 +141,7 @@ def round_two(svc, when) -> dict:
     out_calls = svc.adapters["Outbound webhooks"].calls
     inbound = [{"at": when(e["at"]), "action": e["action"], "target": e["target"], "detail": e["detail"]}
                for e in reversed(svc.audit.entries(limit=1000)) if e["target"] and e["target"].startswith("webhook")]
-    sample = "We want to use an AI tool to screen job applicants: is that high-risk?"
+    sample = "Can we rely on legitimate interest for marketing emails to existing customers?"
     return {
         "obligations": svc.obligations(), "history": [dict(h, at=when(h["at"])) for h in svc.s.setting("obligation_history") or []],
         "flags": [{k: f[k] for k in ("id", "clause", "label", "clause_text", "provision", "owner", "document")} | {"status": f["_status"], "at": when(f["at"])}

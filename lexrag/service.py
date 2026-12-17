@@ -129,6 +129,10 @@ class Service:
     def _official(self):
         return {c.id: AMENDED.get(c.id, c.text) for c in load()}
 
+    def _label(self, cid):
+        c = self.ws.by_id.get(cid) or self.retriever.by_id.get(cid)
+        return c.label if c else cid
+
     def text(self, cid):
         return self.ws.by_id[cid].text if cid in self.ws.by_id else self.retriever.by_id[cid].text
 
@@ -390,7 +394,7 @@ class Service:
                 self.s.put("library", qkey(lib["question"]), {k: lib[k] for k in ("question", "answer", "reviewed_by", "answer_key", "texts")}, status="stale")
                 ans = self.s.get("answers", lib["answer_key"])
                 self.s.put("answers", lib["answer_key"], dict({k: ans[k] for k in ("key", "user", "at", "question", "answer", "reviewed_by", "note") if k in ans},
-                           reasons=[f"{cid} changed on EUR-Lex" + (f"; quote no longer in {', '.join(broken)}" if broken else "; quotes still match")]),
+                           reasons=[f"{self._label(cid)} changed on EUR-Lex" + (f"; the quote is no longer in {', '.join(self._label(b) for b in broken)}" if broken else "; quotes still match")]),
                            status="stale")
                 self.audit.record("system", "answer.stale", lib["answer_key"], {"provision": cid, "broken": broken})
                 stale.append(lib["answer_key"])

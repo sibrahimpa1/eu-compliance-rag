@@ -83,7 +83,7 @@ def test_changed_provision_marks_cited_answers_stale():
     drain(s)
     assert s.text("AIAct-article-26-2") == AMENDED["AIAct-article-26-2"]
     hire = by(s, "ana", HIRE)
-    assert hire["_status"] == "stale" and "quote no longer in AIAct-article-26-2" in hire["reasons"][0]
+    assert hire["_status"] == "stale" and "the quote is no longer in AI Act Article 26(2)" in hire["reasons"][0]
     assert by(s, "ana", MAIL)["_status"] == "approved"          # cites nothing that changed
     assert sum(j["kind"] == "chunk.reindex" for j in s.jobs.list()) == len(AMENDED)
     s.ask("jonas", HIRE, "d4")
