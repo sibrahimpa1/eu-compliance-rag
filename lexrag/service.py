@@ -277,6 +277,7 @@ class Service:
             raise ValueError("event_id is required")
         row = self.s.x("SELECT job_id FROM webhook_events WHERE source=? AND event_id=?", (source, eid)).fetchone()
         if row:
+            self.audit.record("webhook", "document.duplicate", f"webhook:{source}:{eid}", {"job": row["job_id"]})
             return {"duplicate": True, "job": row["job_id"]}
         text = p["document"]
         job = self.jobs.enqueue("doc.ingest", {"text": text, "source": source, "event_id": eid}, key=f"ingest:{h(text)}")

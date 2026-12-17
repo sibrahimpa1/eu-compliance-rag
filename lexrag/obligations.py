@@ -96,7 +96,9 @@ def evaluate(workspace, changed_since=None) -> list:
                 row["why"] = f"{bad[0]['label']} allows {', '.join(bad[0]['stated'])}; the law allows {o.limit_text}"
         when = changed_since.get(o.provision)
         if when is not None and status != "missing" and any(workspace.clause_at.get(x["id"], 0.0) < when for x in row["clauses"]):
-            status, row["why"] = "recheck", f"{o.provision} changed on EUR-Lex after the clause was written"
+            from .corpus import by_id
+            label = by_id()[o.provision].label if o.provision in by_id() else o.provision
+            status, row["why"] = "recheck", f"{label} changed on EUR-Lex after the clause was written"
         if status == "missing":
             row["why"] = "no clause in the policies, contracts or procedures covers this"
         row["status"] = status

@@ -1,18 +1,63 @@
-# Clause: GDPR and EU AI Act compliance assistant (RAG with verified citations)
+# Clause: compliance answers from the law and your own documents (RAG with verified citations)
 
-A retrieval-augmented question-answering service for small businesses. It ingests the official
-EUR-Lex texts of the GDPR and the EU AI Act, splits them along their legal structure, and
-answers plain-language questions through `POST /ask`. Each answer cites the regulation, the
-article (with paragraph and point) and the exact supporting text. Code checks every quote
-against the official text before the answer is shown. If the two regulations don't cover a
-question, the answer says so plainly, and every answer carries a short "general information,
-not legal advice" note.
+A retrieval-augmented question-answering platform for compliance questions. It answers from two
+kinds of source side by side: the official EUR-Lex texts of the GDPR and the EU AI Act, split along
+their legal structure, and the company's own policies, contracts and procedures, split by section
+and numbered clause. Each answer cites the article or clause it rests on with the exact supporting
+text, and code checks every quote against the source before the answer is shown. Each team only
+searches the collections it may read. An obligation map checks in code whether the company's own
+clauses meet what the law requires, for example a breach-notification deadline longer than the
+GDPR allows. When the law or a document changes, everything that relied on the old wording goes
+back to a person.
 
 **Live demo: https://sibrahimpa1.github.io/eu-compliance-rag/**
 
-Open-source MVP. Its only data is public EU legislation, and it contains no client code.
+Open-source MVP. The law texts are public EU legislation; the company documents are synthetic
+(a fictional logistics company), and there is no client code or data.
 
-![Answer with citations](docs/screenshots/ask.png)
+![Ask: the answer, its sources and the reader](docs/screenshots/ask.png)
+
+## Your own documents, per team
+
+- **Collections.** The law is one collection; company policies, vendor contracts and HR procedures
+  are others (`lexrag/workspace.py`). Documents arrive as Markdown with front matter (collection,
+  owner, version) through an upload endpoint or a signed webhook from SharePoint, Google Drive or
+  Confluence, and are re-ingested as a job.
+- **Chunking by structure.** One chunk per numbered clause ("3.1") with its section heading, so a
+  hit is citable as "Data Retention Policy §3.1". A malformed document (no front matter, an unknown
+  collection, a clause number used twice) is refused before it reaches the index.
+- **References resolved.** "Article 26(2) of the AI Act" inside a policy is resolved to that
+  provision in the index. That link is what change impact runs on.
+- **Team access in retrieval.** Each collection lists the teams that may read it. Retrieval only
+  searches the collections of the asking user's team, so a contract clause can't reach Sales
+  whatever the question. `GET /api/clauses/{id}` answers 403 and the refusal is audited. The
+  workspace eval fails the build on a single leaked clause.
+
+## The obligation map
+
+`lexrag/obligations.py` writes each obligation down in code: the provision it comes from, the words a
+clause meeting it must contain and, where the law sets one, the longest period allowed. Code finds
+the matching clauses, reads the periods they state ("5 working days", "48 hours", "one month") and
+compares them with the law. Working days count as calendar time stretched over weekends. Each row is
+**met**, **conflict**, **missing**, or **recheck** when its provision changed on EUR-Lex after the clause
+was written. No model decides a row. In the demo the retention policy gives the Data Protection
+Officer 5 working days to notify a breach where the GDPR allows 72 hours, so that row is a conflict.
+
+![The obligation map](docs/screenshots/map.png)
+
+## Change impact
+
+- **The law changes.** When the nightly check finds a corrected provision, reviewed answers citing
+  it go back for review, and every company clause relying on it is flagged for its document's
+  owner. The obligation built on it shows "recheck" until the owner resolves the flag.
+- **A document changes.** The signed document webhook (HMAC-SHA256 over timestamp and body, a
+  five-minute window, each event id once) queues a re-ingest. Code compares the clauses (added,
+  changed, removed) and runs the obligation map again; every status change is recorded and sent
+  out. In the demo the AI Use Policy gains a training section and AI literacy moves from missing to met.
+- **Asked before.** A new question is matched against approved answers, so people see the
+  reviewed answer before asking again. The match threshold is a setting.
+
+![Changes: flagged clauses, the webhook and the corrigendum](docs/screenshots/changes.png)
 
 ## The service
 
@@ -23,22 +68,35 @@ Around `/ask` is a small production-shaped service (`lexrag/service.py`, `lexrag
 - **An answer library.** An approved answer is reused for the same question without a model call, and every quote in it is checked again against the current text first.
 - **A watch on the official texts.** A nightly job compares EUR-Lex with the index provision by provision. A changed provision is re-indexed on its own job, and every reviewed answer citing it is marked stale and goes back for review, with its quotes checked against the new wording. The demo replays a corrigendum to AI Act Articles 4 and 26(2).
 - **Roles and a hash-chained audit log.** Each entry carries the hash of the one before, so an edited or deleted entry breaks the chain.
-- **Adapters with mocks** for EUR-Lex, Claude, Qdrant and Slack, **structured JSON logs**, and SQLite for the service's own state (`LEXRAG_DB`).
+- **API keys and rate limits.** Every `/api` route takes `Authorization: Bearer clk_...`. Keys are issued by an admin, stored only as a SHA-256, revocable, and limited per key (a token bucket; a refused request gets `429` with `Retry-After`). Behind an SSO proxy, `LEXRAG_TRUST_X_USER=1` accepts the proxy's `X-User` header instead.
+- **Outbound webhooks.** Approved and stale answers, flagged clauses, obligation changes and document updates are posted to the client's endpoint with an `X-Clause-Signature` header, as retried jobs.
+- **Exports.** The question log as CSV, and an evidence pack per answer: its quotes, the hash of each cited text, whether each quote is still in today's text, and its audit trail.
+- **Settings with types and ranges**, paged and filtered lists, and **numbered migrations** recorded in `schema_migrations`.
+- **Adapters with mocks** for EUR-Lex, Claude, Qdrant, Slack, the document sources and outbound webhooks, **structured JSON logs**, and SQLite for the service's own state (`LEXRAG_DB`).
 
-![Review: the queue, decisions and the corrigendum](docs/screenshots/review.png)
+![Review: the queue, decisions and asked before](docs/screenshots/review.png)
 
 | Role | Can |
 |---|---|
-| Employee | Ask |
-| Compliance lead | Ask, approve or reject answers (not their own), run the text check |
-| Admin | Run the text check, manage the error queue and settings |
-| Auditor | Read everything, including the audit log |
+| Employee | Ask, and see their own questions |
+| Compliance lead | Ask, approve or reject answers (not their own), run the text check, ingest documents, read the obligation map, export |
+| Admin | Run the text check, ingest documents, manage the error queue, settings and API keys |
+| Auditor | Read everything, including the audit log and the obligation map; export |
+
+Roles say what a person may do; teams say what they may read. In the demo Mira (Legal) reads every
+collection, Jonas (HR) reads policies and HR procedures, and Ana (Sales) reads the law and the policies.
 
 | Endpoint | What it does |
 |---|---|
 | `POST /ask` | One grounded answer, statelessly |
-| `POST /api/questions` | Answer through the service: library, review rules, audit (`X-User` stands in for SSO) |
-| `GET /api/answers`, `/api/review`, `/api/library` | The question log, the review queue, approved answers |
+| `POST /api/questions` | Answer through the service, from the collections the key's team may read: library, review rules, audit, and approved answers to similar questions |
+| `GET /api/answers?status=&asker=&q=&offset=&limit=` | The question log, paged and filtered; employees see their own |
+| `GET /api/answers/{key}/evidence`, `GET /api/export/answers.csv` | Evidence pack for one answer; the question log as CSV |
+| `GET /api/review`, `/api/library`, `/api/library/similar?q=` | The review queue, approved answers, "asked before" |
+| `GET /api/collections`, `/api/clauses/{id}` | What your team can read; one clause or provision in context (403 otherwise) |
+| `POST /api/documents`, `POST /api/webhooks/documents` | Ingest a document as a job; the signed change notice from a document source |
+| `GET /api/obligations`, `/api/flags`, `POST /api/flags/{id}/resolve` | The obligation map with its history; clauses flagged by a change in the law |
+| `GET\|POST /api/keys`, `DELETE /api/keys/{id}`, `GET /api/settings` | API keys (admin); settings with their types and ranges |
 | `POST /api/review/{key}/approve\|reject` | Compliance lead only |
 | `POST /api/texts/check` | Compare EUR-Lex with the index; changed provisions re-index |
 | `GET /api/jobs`, `/api/errors`, `/api/audit`, `/api/logs`, `/health` | Admin |
@@ -47,13 +105,21 @@ Around `/ask` is a small production-shaped service (`lexrag/service.py`, `lexrag
 ## Run it
 
 ```bash
-cp .env.example .env          # optional: add ANTHROPIC_API_KEY or OPENAI_API_KEY
+cp .env.example .env          # optional: add ANTHROPIC_API_KEY or OPENAI_API_KEY; set LEXRAG_BOOTSTRAP_ADMIN_KEY
 docker compose up --build     # Qdrant + the API on http://localhost:8000 (docs at /docs)
 ```
 
 ```bash
 curl -s localhost:8000/ask -H 'content-type: application/json' \
   -d '{"question": "Do we need to appoint a data protection officer?"}'
+curl -s localhost:8000/api/obligations -H "Authorization: Bearer $LEXRAG_BOOTSTRAP_ADMIN_KEY"
+```
+
+The offline service demo (the whole week in the live demo: questions, reviews, the corrigendum,
+keys, the document webhook and the obligation map) runs with no key and no model:
+
+```bash
+python -c "from lexrag.retrieval import Retriever; from lexrag.service import demo_run; demo_run(retriever=Retriever(mode='bm25'))"
 ```
 
 On first start the API embeds the corpus into Qdrant, which takes a few minutes on a laptop
@@ -66,6 +132,7 @@ Without Docker:
 pip install -r requirements.txt
 uvicorn lexrag.api:app                     # in-memory vectors instead of Qdrant
 python -m lexrag.evaluate --compare        # retrieval accuracy, all three modes
+python -m lexrag.evaluate_workspace        # team access, company clauses, obligation statuses
 python -m pytest -q                        # tests; no model download, no API key
 ```
 
@@ -174,8 +241,15 @@ and none of the in-scope questions was wrongly refused. The threshold margin is 
 recalibrated whenever the corpus or the embedding model changes. The model's own
 "not covered" judgement is the second line of defence.
 
-The CI runs the unit tests, the eval (it fails below 90% hit@5 on the 20 questions), and a
-`docker compose up` smoke test that posts a question and checks the citation.
+**The workspace eval** (`evals/workspace.json`, `python -m lexrag.evaluate_workspace`) asks questions
+as different teams. A team that may read the collection must get the expected clause in the top 3;
+a team that may not must never see a clause from it, anywhere in what retrieval returns. The obligation
+statuses must match a reviewer's reading of the documents. It runs on keyword retrieval, so it needs
+no model, and a single leak fails CI.
+
+The CI runs the unit tests, the workspace eval, the offline service demo, the law eval (it fails
+below 90% hit@5 on the 20 questions), and a `docker compose up` smoke test that posts a question and
+checks the citation.
 
 ![Accuracy](docs/screenshots/eval.png)
 
@@ -191,6 +265,12 @@ The CI runs the unit tests, the eval (it fails below 90% hit@5 on the 20 questio
 - **Local embeddings.** Indexing needs no API key and no data leaves the machine; only the
   final answer call goes to the chosen LLM.
 - **Honest numbers.** The eval keeps a held-out split and reports where hybrid loses.
+- **Access is a retrieval rule, not a UI rule.** A team's collections decide what is searched, so a
+  model can't quote what it was never given, and the eval proves it on every build.
+- **Obligations in code, not in a prompt.** Deadlines are read from clauses and compared as numbers,
+  so "5 working days" against "72 hours" is a conflict every time, with the reason written out.
+- **A casebook, not a dashboard.** The demo reads like a document: a table of contents, a reader
+  that opens every citation with the clauses around it, and a persona switch that shows team access.
 
 ## Limits
 
@@ -199,7 +279,10 @@ The CI runs the unit tests, the eval (it fails below 90% hit@5 on the 20 questio
 - Rules that sit in other law, such as the ePrivacy rules on marketing emails or national
   implementing law, are outside the corpus. The answers say so.
 - The demo page shows recorded answers for the showcase questions, labelled as such.
-  Retrieval, the citation check and the eval on that page are real runs.
+  Retrieval, the citation check, team access, the obligation map and the evals on that page are real runs.
+- Company documents are matched with keyword search (BM25 with a small synonym list); the law also
+  uses dense vectors. The obligation list covers nine obligations as a starting set, not a full
+  compliance programme.
 
 ## Layout
 
@@ -210,10 +293,17 @@ lexrag/answer.py      prompt, JSON schema, citation verification, not-covered ga
 lexrag/llm.py         Anthropic, OpenAI, replay and extractive providers
 lexrag/api.py         FastAPI: POST /ask, GET /health, GET /sources
 lexrag/evaluate.py    retrieval eval with tuning and held-out splits
-lexrag/site.py        builds the static demo in site/
+lexrag/workspace.py   company documents: clause chunking, collections, team access, scoped retrieval
+lexrag/obligations.py the obligation map: obligations, periods read in code, statuses
+lexrag/evaluate_workspace.py  team access and clause retrieval eval, obligation statuses
+lexrag/service.py     jobs, review, library, the watch on EUR-Lex, change impact, webhooks, exports
+lexrag/platform/      store and migrations, jobs, audit chain, roles, API keys, rate limits, webhook signing
+lexrag/site.py        builds the static demo in site/ (lexrag/web/: style, app, ops)
+data/workspace/       the synthetic company documents
 data/raw/             the EUR-Lex HTML as downloaded
 data/corpus.json      the chunks
 evals/questions.json  20 questions, 12 held-out, 4 out of scope
+evals/workspace.json  team access cases and obligation statuses
 ```
 
 ## License

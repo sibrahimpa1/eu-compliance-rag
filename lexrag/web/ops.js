@@ -14,7 +14,17 @@ const OPS = (function () {
       <div class="cits">${a.citations.map(c => `<span class="ct">${regPill(c.regulation)} ${esc(c.label)}</span>`).join("")}${a.rejected ? `<span class="ct bad">${a.rejected} quote${a.rejected > 1 ? "s" : ""} failed the check, dropped</span>` : ""}</div>
       ${a.reviewed_by ? `<p class="note">Reviewed by ${who(a.reviewed_by)}${a.note ? ": “" + esc(a.note) + "”" : ""}</p>` : ""}</div>`;
     };
-    const ch = V.changes.map(c => {
+    return `<h1>Review</h1><p class="lede">Code decides what a person must check before an answer is relied on: not covered by the two regulations, a citation that failed the quote check, or a high-stakes provision (AI Act Article 5, Article 6 or Annex III; GDPR Article 9 or 22). Approved answers are reused for the same question with every quote checked again. When EUR-Lex changes a provision, every reviewed answer citing it comes back.</p>
+    <div class="kpis"><div class="kpi"><b>${open.length}</b><span>waiting for the compliance lead</span></div><div class="kpi"><b>${V.answers.filter(a => a.status === "approved").length}</b><span>approved into the library</span></div>
+    <div class="kpi"><b>${V.answers.filter(a => a.status === "from library").length}</b><span>answered from the library, no model call</span></div><div class="kpi"><b>${V.changes.length}</b><span>provisions changed on EUR-Lex this week</span></div></div>
+    <div class="grid"><div><h2 style="margin-top:0">Waiting, and decided</h2>${V.answers.filter(a => !(a.question || "").includes("analytics vendor") && !(a.question || "").includes("CVs")).map(card).join("")}</div>
+    <div><h2 style="margin-top:0">Asked before</h2><div class="panel"><p class="ask">“${esc(V.asked_before.question)}”</p>${V.asked_before.matches.map(m => `<p class="note">Matches the reviewed answer to “${esc(m.question)}”, approved by ${who(m.reviewed_by)} (overlap ${m.score}).</p>`).join("") || '<p class="note">No reviewed answer is close enough.</p>'}
+      <p class="note">Before a question is asked again, approved answers with the same meaning are offered first; the threshold is a setting.</p></div>
+      <h2>Answered from your documents</h2>${V.answers.filter(a => (a.question || "").includes("analytics vendor") || (a.question || "").includes("CVs")).map(card).join("")}</div></div>`;
+  }
+  function changes(D, esc) {
+    const V = D.svc;
+    return V.changes.map(c => {
       const a = c.before.split(" "), b = c.after.split(" ");
       let i = 0; while (i < a.length && a[i] === b[i]) i++;
       let j = 0; while (j < a.length - i && a[a.length - 1 - j] === b[b.length - 1 - j]) j++;
@@ -25,11 +35,6 @@ const OPS = (function () {
         <p class="diff">…${show(a, "del")}…</p><p class="diff">…${show(b, "ins")}…</p>
         <p class="note">${hit.length ? `Cited by ${hit.length} reviewed answer, now back in review: the quote it relied on is no longer in the text.` : "Re-indexed on its own job. No reviewed answer cites it, so nothing goes back for review."}</p></div>`;
     }).join("");
-    return `<h1>Review</h1><p class="lede">Code decides what a person must check before an answer is relied on: not covered by the two regulations, a citation that failed the quote check, or a high-stakes provision (AI Act Article 5, Article 6 or Annex III; GDPR Article 9 or 22). Approved answers are reused for the same question with every quote checked again. When EUR-Lex changes a provision, every reviewed answer citing it comes back.</p>
-    <div class="kpis"><div class="kpi"><b>${open.length}</b><span>waiting for the compliance lead</span></div><div class="kpi"><b>${V.answers.filter(a => a.status === "approved").length}</b><span>approved into the library</span></div>
-    <div class="kpi"><b>${V.answers.filter(a => a.status === "from library").length}</b><span>answered from the library, no model call</span></div><div class="kpi"><b>${V.changes.length}</b><span>provisions changed on EUR-Lex this week</span></div></div>
-    <div class="grid"><div><h2 style="margin-top:0">Queue and decisions</h2>${V.answers.map(card).join("")}</div>
-    <div><h2 style="margin-top:0">Corrigendum, 2 December</h2>${ch}</div></div>`;
   }
   function admin(D, esc) {
     const V = D.svc, R = V.roles;
@@ -46,5 +51,17 @@ const OPS = (function () {
       return `<div class="ar"><span class="note">${esc(e.at)}</span><code class="${e.action === "refused" ? "badc" : ""}">${esc(e.action)}</code><span>${esc(e.actor)} <span class="note">${esc(e.target || "")}</span>${x ? `<div class="note">${esc(String(x).slice(0, 130))}</div>` : ""}</span><code class="note">${esc(e.hash)}</code></div>`; }).join("")}</div>
     <div class="panel"><h3>Structured logs</h3><pre>${V.logs.map(l => esc(JSON.stringify(l))).join("\n")}</pre></div>`;
   }
-  return { review, admin };
+  function admin2(D, esc) {
+    const V = D.svc, who = u => (V.users[u] || { name: u }).name;
+    return `<div class="grid2"><div class="panel"><h3>API keys</h3><table><thead><tr><th>Key</th><th>User</th><th>Label</th><th>Issued</th><th>State</th></tr></thead><tbody>${V.keys.map(k => `<tr><td><code>${esc(k.id)}</code></td><td>${esc(who(k.user))}</td><td>${esc(k.label)}</td><td class="note">${esc(k.created)}</td><td>${k.revoked ? '<span class="pill p-bad">revoked</span>' : '<span class="pill p-ok">active</span>'}</td></tr>`).join("")}</tbody></table>
+      <p class="note">Only a SHA-256 of each key is stored; the key itself is shown once. Each key has its own rate limit.</p></div>
+    <div class="panel"><h3>Settings</h3><table><thead><tr><th>Setting</th><th>Value</th><th>Allowed</th></tr></thead><tbody>${V.settings.map(x => `<tr><td><code>${esc(x.key)}</code></td><td>${esc(JSON.stringify(x.value))}</td><td class="note">${esc(x.type)}${x.allowed == null ? "" : Array.isArray(x.allowed) ? (x.type === "str" ? ": " + x.allowed.join(", ") : ": " + x.allowed.join("–")) : ": starts with " + x.allowed}</td></tr>`).join("")}</tbody></table>
+      <p class="note">A value outside its range is refused (409) and the attempt is audited. Schema version ${V.schema.version}, migrations ${V.schema.migrations.join(", ")} applied in order.</p></div></div>
+    <div class="grid2"><div class="panel"><h3>Outbound webhooks</h3>${V.deliveries.map(d => `<div class="jr"><code>#${d.id} ${esc(d.event)}</code> <span class="pill ${d.status === "done" ? "p-ok" : "p-bad"}">${d.status === "done" ? (d.attempts > 1 ? "delivered on attempt " + d.attempts : "delivered") : esc(d.status)}</span><span class="note"> ${esc(d.at)}</span></div>`).join("")}</div>
+    <div class="panel"><h3>A signed delivery</h3>${V.signed_example ? `<pre>POST ${esc(V.settings.find(x => x.key === "webhook_url").value)}
+X-Clause-Signature: ${esc(V.signed_example.header)}
+
+${esc(V.signed_example.body)}</pre>` : ""}<p class="note">HMAC-SHA256 over the timestamp and the body, the same scheme the document webhook checks on the way in.</p></div></div>`;
+  }
+  return { review, admin, admin2, changes };
 })();
