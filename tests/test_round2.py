@@ -287,3 +287,10 @@ def test_demo_tells_the_round_two_story():
     assert [(f["clause"], f["_status"]) for f in s.flags()] == [("ws-ai-use-3-1", "open")]
     assert any(k["revoked_at"] for k in s.keys.list())
     assert s.audit.verify()["ok"] and not s.jobs.list("dead")
+
+
+def test_workspace_eval_gate_holds():
+    from lexrag.evaluate_workspace import run
+    rep = run()
+    assert rep["summary"]["leaks"] == 0 and rep["summary"]["clause_hit@3"] >= 0.85
+    assert all(r["ok"] for r in rep["obligations"])

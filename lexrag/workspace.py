@@ -35,6 +35,17 @@ HEAD = re.compile(r"^##\s+(\d+)\.\s+(.+)$")
 CLAUSE = re.compile(r"^(\d+)\.(\d+)\s+(.+)$")
 
 
+# Company wording to the wording contracts and policies use. Appended, never replacing the question.
+SYNONYMS = {"vendor": "processor", "supplier": "processor", "sub-processor": "another processor engage",
+            "sub-processors": "another processor engage", "cv": "application data candidates", "cvs": "application data candidates"}
+
+
+def expand_company(question: str) -> str:
+    words = re.findall(r"[a-z0-9-]+", question.lower())
+    extra = [SYNONYMS[w] for w in words if w in SYNONYMS]
+    return question + ("\n" + " ".join(extra) if extra else "")
+
+
 class ParseError(ValueError):
     pass
 
@@ -167,7 +178,7 @@ class Workspace:
     def search(self, question: str, collections: list, k: int = 3, min_score: float = 4.0) -> list:
         if not self.bm25:
             return []
-        allowed = [c for c in self.bm25.search(question, k=40) if self.doc_of[c[0].id].collection in collections]
+        allowed = [c for c in self.bm25.search(expand_company(question), k=40) if self.doc_of[c[0].id].collection in collections]
         return [(c, s) for c, s in allowed[:k] if s >= min_score]
 
     def citing(self, provision_id: str) -> list:
@@ -191,6 +202,8 @@ class ScopedRetriever:
     match the question go first, then the law, so an answer can say what the policy says and what
     the law requires."""
 
+    STRONG = 5.0
+
     def __init__(self, law, workspace: Workspace, collections: list):
         self.law, self.ws, self.collections = law, workspace, collections
         self.mode = law.mode
@@ -201,6 +214,7 @@ class ScopedRetriever:
         ws = self.ws.search(question, [c for c in self.collections if c != LAW])
         hits = [Hit(c, s, ["workspace"]) for c, s in ws] + list(found["hits"])
         regs = ([d for d in dict.fromkeys(self.ws.doc_of[c.id].title for c, _ in ws)]) + list(found["regulations"])
-        # a strong match in the client's own documents is enough to send the question to the model
-        best = max(found["best_dense"], 1.0 if ws else 0.0)
+        # a strong match in the client's own documents is enough to send the question to the model;
+        # a weaker one only rides along with a question the law covers
+        best = max(found["best_dense"], 1.0 if any(s >= self.STRONG for _, s in ws) else 0.0)
         return {"regulations": regs, "hits": hits, "best_dense": best}

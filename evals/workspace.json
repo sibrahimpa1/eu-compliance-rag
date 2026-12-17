@@ -1,0 +1,21 @@
+{
+ "_about": "Workspace eval: the right company clause comes back for teams that may read it, and never for teams that may not. Obligation statuses are what a reviewer decided by reading the documents.",
+ "retrieval": [
+  {"id": "W-1", "team": "HR", "question": "How long do we keep CVs of candidates we don't hire?", "expect": "ws-retention-1-2"},
+  {"id": "W-2", "team": "Legal", "question": "How quickly must our analytics vendor tell us about a data breach?", "expect": "ws-dpa-brightline-7-1"},
+  {"id": "W-3", "team": "Sales", "question": "How quickly must our analytics vendor tell us about a data breach?", "forbid": "ws-dpa-"},
+  {"id": "W-4", "team": "HR", "question": "Does a recruiter check the rejections the ranking tool suggests?", "expect": "ws-screening-2-2"},
+  {"id": "W-5", "team": "Sales", "question": "Does a recruiter check the rejections the ranking tool suggests?", "forbid": "ws-screening-"},
+  {"id": "W-6", "team": "Legal", "question": "Can Brightline bring in a sub-processor without asking us?", "expect": "ws-dpa-brightline-5-1"},
+  {"id": "W-7", "team": "Sales", "question": "How long is CCTV footage kept at the depots?", "expect": "ws-retention-1-3"},
+  {"id": "W-8", "team": "IT", "question": "Are we allowed to use AI to read the emotions of employees?", "expect": "ws-ai-use-2-1"},
+  {"id": "W-9", "team": "Legal", "question": "When must Brightline delete our data after the services end?", "expect": "ws-dpa-brightline-9-1"},
+  {"id": "W-10", "team": "Sales", "question": "When must Brightline delete our data after the services end?", "forbid": "ws-dpa-"},
+  {"id": "W-11", "team": "Audit", "question": "Do job adverts say that an AI tool ranks applications?", "forbid": "ws-screening-"},
+  {"id": "W-12", "team": "HR", "question": "Do job adverts say that an AI tool ranks applications?", "expect": "ws-screening-3-1"}
+ ],
+ "obligations": {
+  "breach-authority": "conflict", "breach-processor": "met", "erasure-deadline": "met", "sub-processors": "met",
+  "candidate-retention": "met", "ai-literacy": "missing", "human-oversight": "met", "emotion-recognition": "met", "inform-candidates": "met"
+ }
+}
