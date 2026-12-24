@@ -26,10 +26,10 @@ import json
 import os
 import time
 from contextlib import asynccontextmanager
-from typing import Any, List, Optional
+from typing import Any, Dict, List, Optional
 
 from fastapi import Depends, FastAPI, Header, HTTPException, Query, Request
-from fastapi.responses import JSONResponse, PlainTextResponse
+from fastapi.responses import JSONResponse, PlainTextResponse, Response
 from pydantic import BaseModel, Field
 
 from .answer import Answerer
@@ -103,6 +103,24 @@ class DocumentIn(BaseModel):
 
 class SettingIn(BaseModel):
     value: Any = None
+
+
+class RedlineIn(BaseModel):
+    text: Optional[str] = Field(default=None, max_length=4000)
+    version: Optional[int] = None
+
+
+class AssessmentIn(BaseModel):
+    name: Optional[str] = Field(default=None, max_length=200)
+    purpose: Optional[str] = Field(default=None, max_length=1000)
+    facts: Optional[Dict[str, Any]] = None
+    evidence: Optional[Dict[str, Any]] = None
+    version: Optional[int] = None
+
+
+class BreachIn(BaseModel):
+    facts: Dict[str, Any]
+    version: Optional[int] = None
 
 
 class KeyIn(BaseModel):
@@ -345,6 +363,82 @@ def api_flags(user: str = Depends(actor)) -> list:
 def api_resolve(fid: str, body: Decision = Decision(), user: str = Depends(actor)) -> dict:
     _guard(_svc().resolve_flag, user, fid, body.note)
     return _svc().s.get("flags", fid)
+
+
+@app.get("/api/redlines")
+def api_redlines(user: str = Depends(actor)) -> list:
+    """For each open row of the map, the clause change that would close it and its effect on every other row."""
+    return _guard(_svc().redlines, user)
+
+
+@app.put("/api/redlines/{obligation}")
+def api_save_redline(obligation: str, body: RedlineIn = RedlineIn(), user: str = Depends(actor)) -> dict:
+    return _guard(_svc().save_redline, user, obligation, body.text, body.version)
+
+
+@app.post("/api/redlines/{rid}/{what}")
+def api_decide_redline(rid: str, what: str, body: Decision = Decision(), user: str = Depends(actor)) -> dict:
+    if what not in ("accept", "reject", "undo"):
+        raise HTTPException(404, "Use accept, reject or undo.")
+    if what == "undo":
+        _guard(_svc().undo_redline, user, rid)
+        return {"id": rid, "status": "undone"}
+    return {"id": rid, "status": _guard(_svc().decide_redline, user, rid, what == "accept", body.note, body.version)}
+
+
+@app.get("/api/redlines/{rid}/docx")
+def api_redline_docx(rid: str, user: str = Depends(actor)) -> Response:
+    data = _guard(_svc().redline_docx, user, rid)
+    return Response(data, media_type="application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+                    headers={"Content-Disposition": "attachment; filename=redline.docx"})
+
+
+@app.get("/api/assessments/questions")
+def api_questions(user: str = Depends(actor)) -> dict:
+    from .assess import CLASSES, QUESTIONS
+    _read(user)
+    return {"questions": QUESTIONS, "classes": CLASSES}
+
+
+@app.get("/api/assessments")
+def api_assessments(user: str = Depends(actor)) -> list:
+    return _guard(_svc().assessments, user)
+
+
+@app.post("/api/assessments", status_code=201)
+def api_new_assessment(body: AssessmentIn, user: str = Depends(actor)) -> dict:
+    return _guard(_svc().save_assessment, user, None, body.name, body.purpose, body.facts, body.evidence)
+
+
+@app.patch("/api/assessments/{aid}")
+def api_change_assessment(aid: str, body: AssessmentIn, user: str = Depends(actor)) -> dict:
+    return _guard(_svc().save_assessment, user, aid, body.name, body.purpose, body.facts, body.evidence, body.version)
+
+
+@app.post("/api/assessments/{aid}/sign")
+def api_sign(aid: str, body: Decision = Decision(), user: str = Depends(actor)) -> dict:
+    return _guard(_svc().sign_assessment, user, aid, body.version)
+
+
+@app.get("/api/breaches")
+def api_breaches(user: str = Depends(actor)) -> list:
+    return _guard(_svc().breaches, user)
+
+
+@app.post("/api/breaches", status_code=201)
+def api_report_breach(body: BreachIn, user: str = Depends(actor)) -> dict:
+    return _guard(_svc().save_breach, user, None, body.facts)
+
+
+@app.patch("/api/breaches/{bid}")
+def api_change_breach(bid: str, body: BreachIn, user: str = Depends(actor)) -> dict:
+    return _guard(_svc().save_breach, user, bid, body.facts, body.version)
+
+
+@app.post("/api/breaches/{bid}/{action}")
+def api_breach_action(bid: str, action: str, body: Decision = Decision(), user: str = Depends(actor)) -> dict:
+    """notify, complete, people or close: records the step as taken now, or says what it still needs."""
+    return _guard(_svc().breach_action, user, bid, action, body.version)
 
 
 @app.post("/api/texts/check", status_code=202)

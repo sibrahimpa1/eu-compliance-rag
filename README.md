@@ -45,6 +45,24 @@ Officer 5 working days to notify a breach where the GDPR allows 72 hours, so tha
 
 ![The obligation map](docs/screenshots/map.png)
 
+## From the map to the fix
+
+- **Redlines** (`lexrag/redline.py`). Each open row gets a proposed clause change, written by code: the legal
+  period instead of the one that breaks it, the words a corrigendum changed carried over, or a new clause in
+  the document it belongs to. The change is tried on a copy first and the whole map runs again, so you see
+  what it closes and what it would break. The document's owner accepts it, can undo it, or exports it to Word
+  with tracked changes.
+- **AI system assessments** (`lexrag/assess.py`). Questions in the order of the AI Act (Article 3, 5, 6, Annex III)
+  lead to a class, the duties that follow and the answers it rests on. "Unsure" is an answer: the result is then
+  the set of classes still possible. A second person signs, with evidence on every deciding answer, and the
+  assessment reopens when a provision or clause it rests on changes.
+- **Breach clock** (`lexrag/breach.py`). 72 elapsed hours from awareness, the processor's deadline from its
+  contract, who has to be told at which risk, the Article 33(3) items still missing, and a notification
+  assembled from the recorded facts. A case can't close with a step or a gap open.
+
+These sort facts and compute deadlines. They are not legal advice, and they don't track from which date each
+AI Act duty applies.
+
 ## Change impact
 
 - **The law changes.** When the nightly check finds a corrected provision, reviewed answers citing
@@ -98,6 +116,9 @@ collection, Jonas (HR) reads policies and HR procedures, and Ana (Sales) reads t
 | `GET /api/collections`, `/api/clauses/{id}` | What your team can read; one clause or provision in context (403 otherwise) |
 | `POST /api/documents`, `POST /api/webhooks/documents` | Ingest a document as a job; the signed change notice from a document source |
 | `GET /api/obligations`, `/api/flags`, `POST /api/flags/{id}/resolve` | The obligation map with its history; clauses flagged by a change in the law |
+| `GET /api/redlines`, `PUT /api/redlines/{obligation}`, `POST /api/redlines/{id}/accept\|reject\|undo`, `GET /api/redlines/{id}/docx` | The change that closes each open row, with its effect; only the document's owner decides |
+| `GET\|POST /api/assessments`, `PATCH /api/assessments/{id}`, `POST /api/assessments/{id}/sign` | AI system assessments; signed by compliance, never by the last editor |
+| `GET\|POST /api/breaches`, `PATCH /api/breaches/{id}`, `POST /api/breaches/{id}/notify\|complete\|people\|close` | Breach cases; a step that isn't possible yet says what it needs |
 | `GET\|POST /api/keys`, `DELETE /api/keys/{id}`, `GET /api/settings` | API keys (admin); settings with their types and ranges |
 | `POST /api/review/{key}/approve\|reject` | Compliance lead only |
 | `POST /api/texts/check` | Compare EUR-Lex with the index; changed provisions re-index |

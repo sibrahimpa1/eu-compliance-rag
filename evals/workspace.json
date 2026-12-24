@@ -16,6 +16,7 @@
  ],
  "obligations": {
   "breach-authority": "conflict", "breach-processor": "met", "erasure-deadline": "met", "sub-processors": "met",
-  "candidate-retention": "met", "ai-literacy": "missing", "human-oversight": "met", "emotion-recognition": "met", "inform-candidates": "met"
+  "candidate-retention": "met", "ai-literacy": "missing", "human-oversight": "met", "emotion-recognition": "met", "inform-candidates": "met",
+  "ai-logs": "missing", "worker-notice": "missing", "dpia": "missing"
  }
 }

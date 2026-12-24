@@ -32,6 +32,7 @@ import re
 from contextlib import contextmanager
 
 from .answer import Answerer, norm
+from .casework import Casework, demo_breaches, demo_cases
 from .corpus import load
 from .llm import ReplayLLM, get_llm
 from .platform.adapters import Mock
@@ -72,7 +73,8 @@ SETTINGS_SPEC = {"review_high_stakes": (bool, None), "check_hour_utc": (int, (0,
 ENV = {"EUR-Lex": ["(public, no key)"], "Claude": ["ANTHROPIC_API_KEY", "LLM_MODEL"], "Qdrant": ["QDRANT_URL"],
        "Slack": ["SLACK_WEBHOOK_URL"], "SharePoint / Drive / Confluence": ["DOCS_WEBHOOK_SECRET"],
        "Outbound webhooks": ["CLAUSE_WEBHOOK_SECRET"]}
-WEBHOOK_EVENTS = ("answer.approved", "answer.stale", "clause.flagged", "obligation.changed", "document.updated")
+WEBHOOK_EVENTS = ("answer.approved", "answer.stale", "clause.flagged", "obligation.changed", "document.updated",
+                  "assessment.reopened")
 # What EUR-Lex serves tonight: a corrigendum to two AI Act provisions.
 AMENDED = {
     "AIAct-article-26-2": "2. Deployers shall assign human oversight to natural persons who have the necessary competence, "
@@ -105,7 +107,7 @@ def qkey(question):
     return re.sub(r"[^a-z0-9]+", " ", question.lower()).strip()
 
 
-class Service:
+class Service(Casework):
     def __init__(self, store=None, retriever=None, llm=None, workspace=None, docs_secret="whsec_docs_demo",
                  out_secret="whsec_out_demo", key_token=None, adapters=None):
         self.s = store or Store()
@@ -131,6 +133,7 @@ class Service:
         self.jobs.handler("corpus.check")(lambda p, j: self._check(j["id"]))
         self.jobs.handler("chunk.reindex")(lambda p, j: self._reindex(p))
         self.jobs.handler("review.notify")(lambda p, j: self.adapters["Slack"].call("post", channel="#compliance-review", text=p["text"]))
+        self.jobs.handler("breach.remind")(lambda p, j: self._remind(p))
         self.jobs.handler("doc.ingest")(lambda p, j: self._ingest(p))
         self.jobs.handler("webhook.deliver")(lambda p, j: self._deliver(p))
         for cid, text in (self.s.setting("amended") or {}).items():
@@ -413,7 +416,9 @@ class Service:
             self._event("document.updated", {"document": doc.id, "version": doc.version, **diff})
             self._obligations_changed(before)
             for cid in diff["changed"] + diff["removed"]:
-                self._reopen_answers(cid, "was removed from its document" if cid in diff["removed"] else "changed in its document")
+                what = "was removed from its document" if cid in diff["removed"] else "changed in its document"
+                self._reopen_answers(cid, what)
+                self._reopen_assessments(cid, what)
         return diff
 
     @contextmanager
@@ -557,7 +562,9 @@ class Service:
         self._apply(cid, text)
         self.s.set_setting("amended", dict(self.s.setting("amended") or {}, **{cid: text}))
         self.audit.record("system", "provision.changed", f"provision:{cid}", {"from": h(old), "to": h(text)})
+        self.s.set_setting("law_was", dict(self.s.setting("law_was") or {}, **{cid: old}))
         stale = self._reopen_answers(cid, "changed on EUR-Lex")
+        self._reopen_assessments(cid, "changed on EUR-Lex")
         # change impact: company clauses that rely on this provision go to their document's owner
         flagged = []
         for c in self.ws.citing(cid):
@@ -689,6 +696,7 @@ def demo_run(path=":memory:", retriever=None):
     attempt(svc.decide, "mira", by_q[("mira", bias)]["key"], True, "")   # her own question
     svc.decide("mira", by_q[("ana", hire)]["key"], True, "Checked Annex III point 4 and Article 26.")
     svc.decide("mira", by_q[("ana", mail)]["key"], True, "Article 21(2) is the right basis; the dropped quote isn't needed.")
+    demo_cases(svc)
     tick(86400)
     svc.ask("jonas", hire, "2026-12-01")
     drain()
@@ -718,6 +726,7 @@ def demo_run(path=":memory:", retriever=None):
     svc.document_webhook(body, sign(svc.docs_secret, clock[0], body))       # redelivered: handled once
     svc.adapters["Outbound webhooks"].fail_next(1, ConnectionError("hooks.example.com 502"))
     drain()
+    demo_breaches(svc, svc.s.clock)
     return svc
 
 

@@ -291,7 +291,7 @@ def test_api_needs_a_key_and_enforces_team_access(monkeypatch):
 
 def test_demo_tells_the_round_two_story():
     s = demo_run(retriever=Retriever(mode="bm25"))
-    assert summary(s.obligations()) == {"met": 7, "conflict": 1, "missing": 0, "recheck": 1}
+    assert summary(s.obligations()) == {"met": 7, "conflict": 1, "missing": 3, "recheck": 1}
     assert [(f["clause"], f["_status"]) for f in s.flags()] == [("ws-ai-use-3-1", "open")]
     assert any(k["revoked_at"] for k in s.keys.list())
     assert s.audit.verify()["ok"] and not s.jobs.list("dead")
