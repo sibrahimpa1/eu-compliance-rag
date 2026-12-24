@@ -5,7 +5,7 @@ from them: fixing the clause that breaks a rule, classifying an AI system, handl
 
 **Live demo: https://sibrahimpa1.github.io/eu-compliance-rag/**
 
-![Obligations: a clause that breaks a deadline and the change that fixes it](docs/screenshots/map.png)
+![Overview: what is met, the running breach clock and what needs you](docs/screenshots/overview.png)
 
 Open-source MVP. The law texts are public EU legislation. The company, its people and its documents are
 fictional. Not legal advice.
@@ -34,9 +34,10 @@ which risk, and assembles the notification from the recorded facts. A case can't
 **Changes reopen what rested on them.** When a provision or a clause changes, the approved answers that quote it,
 the signed assessments that rely on it and the clauses that refer to it go back to a person.
 
+![Obligations: a clause that breaks a deadline and the change that fixes it](docs/screenshots/map.png)
 ![An AI system: questions with evidence, and what the answers lead to](docs/screenshots/systems.png)
 ![A breach: facts, the 72-hour clock and the notification](docs/screenshots/breach.png)
-![A question: the answer, and its source with the quote marked](docs/screenshots/ask.png)
+![A question: the answer with its source cards, and the quote marked in the text](docs/screenshots/ask.png)
 
 No model decides any of this. A model only drafts the wording of an answer; periods, classes, deadlines, access and
 redlines are code. The browser demo runs a JavaScript copy of the same rules, and a test runs both on generated
@@ -94,7 +95,7 @@ EUR-Lex HTML, company Markdown -> one chunk per paragraph, point, definition or 
   of the newest one elsewhere if you need proof against someone who can write to the database.
 - **Webhooks** are signed both ways. Outbound posts go only to public https addresses, checked after DNS resolves,
   and don't follow redirects.
-- **The demo page** is one file. Its content policy allows only its own script and style and no network calls.
+- **The demo page** is one file. Its content policy allows only its own script, style and font, and no network calls.
 
 `lexrag/obligations.py`, `redline.py`, `assess.py` and `breach.py` hold the rules, `casework.py` and `service.py`
 who may do what, `platform/` the store, jobs, audit, keys and webhooks, `web/` the demo.
@@ -141,3 +142,4 @@ a clause it can't read.
 
 Code: MIT, see [LICENSE](LICENSE). The regulation texts in `data/` are © European Union,
 https://eur-lex.europa.eu, reused under the Commission's reuse policy (Decision 2011/833/EU).
+The demo page embeds the Figtree font (OFL) and Lucide icons (ISC), with their licences in `lexrag/web/fonts/`.

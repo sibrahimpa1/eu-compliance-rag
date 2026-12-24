@@ -129,10 +129,11 @@ def service_run(svc) -> dict:
 def render(data: dict) -> str:
     """One page. The policy names the hash of its script and style, so nothing else can run in it."""
     read = lambda n: (WEB / n).read_text(encoding="utf-8")  # noqa: E731
-    script = "\n".join(read(n) for n in ("rules.js", "search.js", "docx.js", "state.js", "app.js"))
-    style = read("style.css")
+    script = "\n".join(read(n) for n in ("rules.js", "search.js", "docx.js", "state.js", "icons.js", "app.js"))
+    font = base64.b64encode((WEB / "fonts" / "figtree.woff2").read_bytes()).decode()
+    style = read("style.css").replace("__FONT__", f"data:font/woff2;base64,{font}")
     sha = lambda t: "'sha256-" + base64.b64encode(hashlib.sha256(t.encode()).digest()).decode() + "'"  # noqa: E731
-    csp = f"default-src 'none'; script-src {sha(script)}; style-src {sha(style)}; img-src data:; base-uri 'none'; form-action 'none'"
+    csp = f"default-src 'none'; script-src {sha(script)}; style-src {sha(style)}; img-src data:; font-src data:; base-uri 'none'; form-action 'none'"
     page = read("page.html")
     for name, text in (("CSP", csp), ("STYLE", style), ("DATA", json.dumps(data, ensure_ascii=False, separators=(",", ":")).replace("<", "\\u003c")), ("SCRIPT", script)):
         a, b = page.split(f"__{name}__")

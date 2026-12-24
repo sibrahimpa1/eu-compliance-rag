@@ -9,7 +9,7 @@ license = {text = "MIT"}
 packages = ["lexrag", "lexrag.platform"]
 
 [tool.setuptools.package-data]
-lexrag = ["web/*"]
+lexrag = ["web/*", "web/fonts/*"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
