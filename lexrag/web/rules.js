@@ -48,12 +48,31 @@ const RULES = (function () {
   /* ---------------------------------------------------- redlines */
   const SMALL = new Set("a an and as at by for in including of on or that the their them they this to well with".split(" "));
   const RANK = { met: 0, recheck: 1, missing: 2, conflict: 3 };
-  function diff(a, b) {
-    const x = words(a), y = words(b), n = x.length, m = y.length;
+  const diff = (a, b) => lcs(words(a), words(b), " ");
+  function marks(a, b) {
+    const split = t => t.match(/[ \n\t]+|[.,;:()]|[^ \n\t.,;:()]+/g) || [], out = []; let gone = "", fresh = "";
+    const parts = a ? lcs(split(a), split(b), "") : b ? [["ins", b]] : [];
+    const put = (op, t) => { const l = out[out.length - 1]; if (t && l && l[0] === op) l[1] += t; else if (t) out.push([op, t]); };
+    const flush = () => {
+      let lead = "", tail = "";
+      if (/^\s/.test(gone) && gone[0] === fresh[0]) { lead = gone[0]; gone = gone.slice(1); fresh = fresh.slice(1); }
+      if (/\s$/.test(gone) && gone.slice(-1) === fresh.slice(-1)) { tail = gone.slice(-1); gone = gone.slice(0, -1); fresh = fresh.slice(0, -1); }
+      put("same", lead); put("del", gone); put("ins", fresh); put("same", tail); gone = fresh = "";
+    };
+    parts.forEach(([op, t], i) => {
+      if (op === "del") gone += t; else if (op === "ins") fresh += t;
+      else if ((gone || fresh) && !t.trim() && i + 1 < parts.length) { gone += t; fresh += t; }
+      else { flush(); put("same", t); }
+    });
+    flush();
+    return out;
+  }
+  function lcs(x, y, glue) {
+    const n = x.length, m = y.length;
     const best = Array.from({ length: n + 1 }, () => new Array(m + 1).fill(0));
     for (let i = n - 1; i >= 0; i--) for (let j = m - 1; j >= 0; j--) best[i][j] = x[i] === y[j] ? best[i + 1][j + 1] + 1 : Math.max(best[i + 1][j], best[i][j + 1]);
     const out = []; let i = 0, j = 0;
-    const add = (op, w) => { const l = out[out.length - 1]; if (l && l[0] === op) l[1] += " " + w; else out.push([op, w]); };
+    const add = (op, w) => { const l = out[out.length - 1]; if (l && l[0] === op) l[1] += glue + w; else out.push([op, w]); };
     while (i < n || j < m) {
       if (i < n && j < m && x[i] === y[j]) { add("same", x[i]); i++; j++; }
       else if (i < n && (j === m || best[i + 1][j] >= best[i][j + 1])) add("del", x[i++]);
@@ -322,6 +341,6 @@ const RULES = (function () {
   }
   const letter = f => [["What happened", f.nature || null], ["What it could mean for you", f.consequences || null], ["What we are doing", f.measures || null], ["Who to contact", f.contact || null]].map(r => r.concat("GDPR-article-34-2"));
 
-  return { periods, evaluate, diff, carry, propose, clean, applyEdit, preview, assessor, steps, blocked, missing, notification, letter, ITEMS, HOUR };
+  return { periods, evaluate, diff, marks, carry, propose, clean, applyEdit, preview, assessor, steps, blocked, missing, notification, letter, ITEMS, HOUR };
 })();
 if (typeof module !== "undefined") module.exports = RULES;

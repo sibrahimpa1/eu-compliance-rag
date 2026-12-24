@@ -26,8 +26,49 @@ def words(text: str) -> list:
 
 
 def diff(a: str, b: str) -> list:
-    """Word diff as [op, text] with op in same, del, ins (longest common subsequence; on a tie, delete first)."""
-    x, y = words(a), words(b)
+    """Word diff as [op, text] with op in same, del, ins."""
+    return _lcs(words(a), words(b), " ")
+
+
+def marks(a: str, b: str) -> list:
+    """The diff as an editor marks it: punctuation is its own token, one deletion then one insertion per
+    change, and changes with only a space between them are one. The pieces join back to the texts exactly."""
+    split = lambda t: re.findall(r"[ \n\t]+|[.,;:()]|[^ \n\t.,;:()]+", t)  # noqa: E731
+    out, gone, new = [], "", ""
+
+    def flush(a, b):
+        """A space both sides share at either end hasn't changed."""
+        lead = tail = ""
+        if a[:1].isspace() and a[:1] == b[:1]:
+            lead, a, b = a[0], a[1:], b[1:]
+        if a[-1:].isspace() and a[-1:] == b[-1:]:
+            tail, a, b = a[-1], a[:-1], b[:-1]
+        for op, t in (("same", lead), ("del", a), ("ins", b), ("same", tail)):
+            if t and out and out[-1][0] == op:
+                out[-1][1] += t
+            elif t:
+                out.append([op, t])
+    parts = _lcs(split(a), split(b), "") if a else ([["ins", b]] if b else [])
+    for i, (op, t) in enumerate(parts):
+        if op == "del":
+            gone += t
+        elif op == "ins":
+            new += t
+        elif (gone or new) and not t.strip() and i + 1 < len(parts):
+            gone, new = gone + t, new + t
+        else:
+            flush(gone, new)
+            gone = new = ""
+            if out and out[-1][0] == "same":
+                out[-1][1] += t
+            else:
+                out.append(["same", t])
+    flush(gone, new)
+    return out
+
+
+def _lcs(x: list, y: list, glue: str) -> list:
+    """Longest common subsequence as runs; on a tie, delete first."""
     n, m = len(x), len(y)
     best = [[0] * (m + 1) for _ in range(n + 1)]
     for i in range(n - 1, -1, -1):
@@ -37,7 +78,7 @@ def diff(a: str, b: str) -> list:
 
     def add(op, w):
         if out and out[-1][0] == op:
-            out[-1][1] += " " + w
+            out[-1][1] += glue + w
         else:
             out.append([op, w])
     while i < n or j < m:

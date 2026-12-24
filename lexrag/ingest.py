@@ -70,7 +70,7 @@ def _chapter_titles(soup) -> dict:
         if num is not None:
             parts.append(clean(num.get_text(" ")).replace("CHAPTER", "Chapter"))
         if name is not None:
-            parts.append(re.sub(r"\bai\b", "AI", clean(name.get_text(" ")).capitalize()))
+            parts.append(re.sub(r"\b(ai|eu)\b", lambda m: m.group().upper(), clean(name.get_text(" ")).capitalize(), flags=re.I))
         title = ": ".join(parts)
         for art in cpt.select('div.eli-subdivision[id^="art_"]'):
             out.setdefault(art["id"], title)

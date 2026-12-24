@@ -726,6 +726,8 @@ def demo_run(path=":memory:", retriever=None):
     svc.document_webhook(body, sign(svc.docs_secret, clock[0], body))       # redelivered: handled once
     svc.adapters["Outbound webhooks"].fail_next(1, ConnectionError("hooks.example.com 502"))
     drain()
+    svc.ask("jonas", bias, "2026-12-03")                                 # cites a high-stakes provision: a person decides
+    drain()
     demo_breaches(svc, svc.s.clock)
     return svc
 

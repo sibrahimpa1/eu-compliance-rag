@@ -21,6 +21,7 @@ const fs = require("fs"), R = require(%s), S = require(%s), I = JSON.parse(fs.re
 const ids = new Set(I.law.map(c => c.id)), lab = Object.fromEntries(I.law.map(c => [c.id, c.label]));
 out.periods = I.periods.map(t => R.periods(t));
 out.diff = I.diff.map(([a, b]) => R.diff(a, b));
+out.marks = I.diff.map(([a, b]) => R.marks(a, b));
 out.carry = I.carry.map(([a, b, c]) => R.carry(a, b, c));
 out.maps = I.maps.map(m => {
   const ws = { docs: m.docs, at: m.at }, rows = R.evaluate(I.rules, ws, m.recheck, x => lab[x]);
@@ -122,6 +123,9 @@ def test_browser_rules_match_python():
     assert docs
     assert js["periods"] == plain([periods(t) for t in texts])
     assert js["diff"] == plain([redline.diff(a, b) for a, b in pairs])
+    assert js["marks"] == plain([redline.marks(a, b) for a, b in pairs])
+    for (a, b), m in zip(pairs, js["marks"]):
+        assert "".join(t for op, t in m if op != "ins") == a and "".join(t for op, t in m if op != "del") == b
     assert js["carry"] == plain([redline.carry(*c) for c in carries])
     for got, (w, r) in zip(js["maps"], spaces):
         rows = evaluate(w, r)
@@ -138,6 +142,72 @@ def test_browser_rules_match_python():
     r = Retriever(mode="bm25")
     for (q, cols), got in zip(questions, js["search"]):
         assert got == {"law": [h.chunk.id for h in r.search(q)["hits"]], "docs": [c.id for c, _ in ws.search(q, cols)]}, q
+
+
+FLOW = """
+const I = JSON.parse(require("fs").readFileSync(0, "utf8")), R = require(%s), make = require(%s), X = require(%s), T = make(I, R), t = I.now + 10, out = {};
+const fail = f => { try { f(); return null; } catch (e) { return e.message; } };
+let S = T.fresh(I.now);
+out.start = T.statuses(S);
+out.refused = fail(() => T.accept(S, "jonas", "human-oversight", t));
+const cv = S.assessments.find(a => a.name === "CV ranking tool");
+out.sign = [fail(() => T.sign(S, "jonas", cv.id, t)), fail(() => T.sign(S, "mira", cv.id, t))]; out.signed = [cv.status, cv.revision, cv.history.length];
+const r = T.map(S).find(x => x.id === "breach-authority"), e = T.redline(S, r);
+out.xml = X.documentXml(S.docs.find(d => d.id === e.document), e, "Mira Costa", "2026-12-03T00:00:00Z");
+T.accept(S, "mira", "human-oversight", t); out.accepted = T.statuses(S); out.flags = S.flags.map(f => f.status);
+T.undoRedline(S, "mira", "human-oversight", t); out.undone = T.statuses(S); out.flagsBack = S.flags.map(f => f.status);
+T.editRedline(S, "mira", "breach-authority", "A personal data breach is notified to the supervisory authority within 9 days."); out.edited = T.redline(S, r).effect.closes;
+const b = S.breaches.find(x => x.status === "open");
+out.breach = [fail(() => T.act(S, "jonas", b.id, "notify", t)), fail(() => T.act(S, "mira", b.id, "close", t)), fail(() => T.editBreach(S, "mira", b.id, "aware_at", t + 999, t)), fail(() => T.editBreach(S, "ana", b.id, "nature", "x", t))];
+const own = I.svc.answers.find(a => a.user === "mira" && a.status === "in review"), stale = I.svc.answers.find(a => a.status === "stale"), other = I.svc.answers.find(a => a.user === "jonas" && a.status === "in review");
+out.decide = [own, stale, other].map(a => fail(() => T.decide(S, "mira", a.key, true, "", t)));
+process.stdout.write(JSON.stringify(out));
+""" % tuple(json.dumps(str(WEB / n)) for n in ("rules.js", "state.js", "docx.js"))
+
+
+@pytest.mark.skipif(not shutil.which("node"), reason="node is not installed")
+def test_browser_steps_match_the_service():
+    """Accepting, undoing, signing and closing end in the same state in the demo as in the service."""
+    import re
+
+    from lexrag.docx import tracked
+    from lexrag.service import demo_run
+    from lexrag.site import payload
+    data = payload("bm25")
+    p = subprocess.run(["node", "-e", FLOW], input=json.dumps(data), capture_output=True, text=True, timeout=120)
+    assert p.returncode == 0, p.stderr[-2000:]
+    js, s = json.loads(p.stdout), demo_run(retriever=Retriever(mode="bm25"))
+    now = lambda: {r["id"]: r["status"] for r in s.obligations()}        # noqa: E731
+    assert js["start"] == now()
+    line = next(r for r in s.redlines("mira") if r["obligation"] == "breach-authority")
+    import io
+    import zipfile
+    xml = zipfile.ZipFile(io.BytesIO(tracked(s.ws.docs[line["document"]], line, "Mira Costa", "2026-12-03T00:00:00Z"))).read("word/document.xml").decode()
+    assert js["xml"] == xml
+    r = s.save_redline("mira", "human-oversight")
+    s.decide_redline("mira", r["id"], True)
+    assert js["accepted"] == now() and js["flags"] == [f["_status"] for f in s.flags()] == ["resolved"]
+    s.undo_redline("mira", r["id"])
+    assert js["undone"] == now() == js["start"] and js["flagsBack"] == ["open"]
+    assert "Mira Costa" in js["refused"] and js["edited"] is False
+    assert js["sign"] == ["The compliance lead signs.", None] and js["signed"] == ["signed", 2, 1]
+    assert all(js["breach"]) and js["decide"][0] and js["decide"][1] and js["decide"][2] is None
+    assert re.search(r"no longer in the text", js["decide"][1])
+
+
+def test_the_page_runs_only_its_own_script():
+    import base64
+    import hashlib
+    import re
+
+    from lexrag.site import render
+    page = render({"x": "</script><script>alert(1)</script>"})
+    csp = re.search(r'Content-Security-Policy" content="([^"]+)"', page).group(1)
+    scripts = re.findall(r"<script>(.*?)</script>", page, re.S)
+    assert len(scripts) == 1 and "alert(1)" not in scripts[0]
+    assert "'sha256-" + base64.b64encode(hashlib.sha256(scripts[0].encode()).digest()).decode() + "'" in csp
+    assert "unsafe" not in csp and "default-src 'none'" in csp
+    assert not re.search(r"""\sstyle=|\son[a-z]+=["']""", scripts[0])
 
 
 def docs_in_order(w):

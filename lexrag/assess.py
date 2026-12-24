@@ -27,7 +27,7 @@ QUESTIONS = [
     {"id": "is_ai", "q": "Does it infer its outputs from input, with some autonomy?", "options": YES_NO, "ref": A + "3-1", "part": "Scope"},
     {"id": "role", "q": "What is your role?", "options": [["deployer", "We use it"], ["provider", "We build or sell it"], ["both", "Both"]],
      "ref": A + "3-4", "part": "Scope"},
-    {"id": "practice", "q": "Does it do any of these?", "many": True, "ref": A + "5-1-a", "part": "Prohibited practices", "options": [
+    {"id": "practice", "q": "Does it do anything the Act prohibits?", "many": True, "ref": A + "5-1-a", "part": "Prohibited practices", "options": [
         ["none", "None of these"], ["a", "Manipulate people subliminally or deceptively"], ["b", "Exploit age, disability or hardship"], ["c", "Score people socially"],
         ["d", "Predict crime from profiling alone"], ["e", "Scrape faces to build a database"], ["f", "Read emotions at work or in education"],
         ["g", "Infer sensitive traits from biometrics"], ["h", "Identify people live in public for law enforcement"]]},
@@ -44,7 +44,7 @@ QUESTIONS = [
     {"id": "people", "q": "Does it make or assist decisions about people?", "options": YES_NO, "ref": A + "26-11", "part": "Your use"},
     {"id": "public", "q": "Are you a public body, or do you provide public services with it?", "options": YES_NO, "ref": A + "27-1", "part": "Your use"},
     {"id": "credit", "q": "Does it score credit, or price life or health insurance?", "options": YES_NO, "ref": A + "27-1", "part": "Your use"},
-    {"id": "shows", "q": "Does it do any of these?", "many": True, "ref": A + "50-1", "part": "Transparency", "options": [
+    {"id": "shows", "q": "Does it do anything people must be told about?", "many": True, "ref": A + "50-1", "part": "Transparency", "options": [
         ["none", "None of these"], ["chat", "Talk to people directly"], ["synth", "Generate text, images, audio or video"],
         ["emotion", "Recognise emotions or categorise by biometrics"], ["fake", "Produce deep fakes"]]},
     {"id": "personal", "q": "Does it process personal data?", "options": YES_NO, "ref": G + "4-1", "part": "Personal data"},

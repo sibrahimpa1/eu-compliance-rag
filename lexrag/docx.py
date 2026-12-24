@@ -7,7 +7,7 @@ import re
 import zipfile
 from xml.sax.saxutils import escape, quoteattr
 
-from .redline import diff
+from .redline import marks
 
 NS = 'xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"'
 TYPES = ('<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">'
@@ -50,7 +50,7 @@ def tracked(doc, edit: dict, author: str, date: str) -> bytes:
             section = c.number
             paras.append(_p(_t(f"{c.number}. {c.title}"), True))
         if edit["kind"] == "replace" and c.id == edit["clause"]:
-            paras.append(_p("".join(_t(t + " ") if op == "same" else mark(op, t + " ") for op, t in diff(edit["before"], edit["after"]))))
+            paras.append(_p("".join(_t(t) if op == "same" else mark(op, t) for op, t in marks(edit["before"], edit["after"]))))
         else:
             paras.append(_p(_t(c.text)))
     if edit["kind"] == "insert" and not done:

@@ -1,183 +1,154 @@
-"""Build the static live demo: real /ask responses for the showcase questions, the eval report
-and the chunking walkthrough, in one self-contained HTML file (inline CSS and JS, no CDNs).
+"""Build the static demo: one HTML file with the texts, the sample answers, a run of the service on the
+sample company and the browser rules (web/). No CDN, no network calls, and a content policy that only
+allows the page's own script and style.
 
   python -m lexrag.site --out site/index.html
+  python -m lexrag.site --mode bm25            # no model download; accuracy from evals/report.json
 """
 from __future__ import annotations
 
 import argparse
+import base64
+import hashlib
 import json
 import os
+import time
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
+WEB = Path(__file__).resolve().parent / "web"
+REPO = "https://github.com/sibrahimpa1/eu-compliance-rag"
 SHOWCASE = [
     "Can I use legitimate interest to send marketing emails to my existing customers?",
     "We want to use an AI tool to screen job applicants. Is it high-risk, and what do we have to do?",
     "Can our high-risk AI system process sensitive personal data to detect bias, and what does the GDPR say about it?",
     "What VAT rate applies to digital services sold to consumers in Germany?",
 ]
-CHUNK_EXAMPLES = ["GDPR-article-6-1", "GDPR-article-4-11", "AIAct-article-5-1-f", "AIAct-annex-III-4", "AIAct-article-10-5", "GDPR-recital-47"]
+PERSONAS = ["mira", "jonas", "ana"]
+CHUNK_EXAMPLES = [["One chunk per numbered paragraph", "AIAct-article-10-5"], ["A long paragraph is split at its points, with the lead-in kept", "AIAct-article-5-1-f"],
+                  ["Definitions are split by term", "GDPR-article-4-11"], ["Annexes are split at their points", "AIAct-annex-III-4"], ["Recitals stay whole", "GDPR-recital-47"]]
+API = [["POST /api/questions", "Ask, from the collections your team can read"], ["GET /api/answers", "The question log"], ["GET /api/answers/{key}/evidence", "Quotes, text hashes and audit trail of one answer"],
+       ["POST /api/review/{key}/approve|reject", "Decide on an answer"], ["GET /api/obligations", "The obligation map"], ["GET /api/redlines", "The change that closes each open row"],
+       ["PUT /api/redlines/{obligation}", "Save or edit a redline"], ["POST /api/redlines/{id}/accept|reject|undo", "The document owner decides"], ["GET /api/redlines/{id}/docx", "Word file with tracked changes"],
+       ["GET|POST /api/assessments", "AI system assessments"], ["POST /api/assessments/{id}/sign", "Sign a revision"], ["GET|POST /api/breaches", "Breach cases"],
+       ["POST /api/breaches/{id}/notify|complete|people|close", "Record a step"], ["POST /api/documents", "Add or update a document"], ["POST /api/webhooks/documents", "Signed change notice"],
+       ["POST /api/texts/check", "Compare EUR-Lex with the index"], ["GET /api/audit", "The audit log"], ["GET /health, /ready", "Liveness and readiness"]]
 
 
-def build(out: Path) -> Path:
+def when(t):
+    return time.strftime("%a %d %b %H:%M", time.gmtime(t))
+
+
+def payload(mode: str = "hybrid") -> dict:
     os.environ.setdefault("LLM_PROVIDER", "replay")
+    from . import webdata
     from .answer import Answerer
-    from .corpus import by_id, load, sources
+    from .corpus import by_id, sources
     from .evaluate import evaluate
     from .evaluate_workspace import run as workspace_eval
     from .llm import ReplayLLM
     from .retrieval import Retriever
-    from .service import USERS, WORKSPACE_QUESTIONS
-    from .workspace import COLLECTIONS, ScopedRetriever, Workspace
+    from .service import AMENDED, USERS, WORKSPACE_QUESTIONS, demo_run
+    from .workspace import COLLECTIONS, WORKSPACE, ScopedRetriever, Workspace, parse
 
-    retriever = Retriever(mode="hybrid")
-    ws = Workspace()
+    retriever = Retriever(mode=mode)
     asks = []
     for q in SHOWCASE[:3] + WORKSPACE_QUESTIONS + SHOWCASE[3:]:
         by = {}
         for p in PERSONAS:
-            scoped = ScopedRetriever(retriever, ws, Workspace.readable(USERS[p]["team"]))
-            by[p] = Answerer(scoped, ReplayLLM()).ask(q).to_dict()
+            a = Answerer(ScopedRetriever(retriever, Workspace(), Workspace.readable(USERS[p]["team"])), ReplayLLM()).ask(q).to_dict()
+            by[p] = {"covered": a["covered"], "answer": a["answer"], "citations": [{k: c[k] for k in ("id", "supporting_text")} for c in a["citations"]]}
         asks.append({"question": q, "by": by})
-    reports = []
-    for mode in ("bm25", "dense", "hybrid"):
-        r = retriever if mode == "hybrid" else Retriever(mode=mode, embedder=retriever.embedder, store=retriever.store)
-        reports += [evaluate(r, split="questions"), evaluate(r, split="held_out")]
-    b = by_id()
-    chunks = load()
-    examples = [{"id": i, "label": b[i].label, "title": b[i].title, "chapter": b[i].chapter, "text": b[i].text[:700],
-                 "refs": [dict(r) for r in b[i].refs], "url": b[i].url} for i in CHUNK_EXAMPLES]
-    stats = {"chunks": len(chunks), "sources": sources(), "clauses": len(ws.chunks), "documents": len(ws.docs),
-             "kinds": {k: sum(1 for c in chunks if c.kind == k) for k in ("article", "recital", "annex")}}
-    svc = svc_payload()
-    wanted = {c["id"] for a in asks for x in a["by"].values() for c in x["citations"]}
-    wanted |= {c["id"] for a in svc["answers"] for c in a["citations"]}
-    wanted |= {r["provision"] for r in svc["obligations"]} | {c["id"] for c in svc["changes"]} | set(CHUNK_EXAMPLES)
-    wanted |= {dict(r)["id"] for c in ws.chunks for r in c.refs} | {f["provision"] for f in svc["flags"]}
-    data = {"asks": asks, "reports": reports, "examples": examples, "stats": stats, "svc": svc,
-            "personas": {p: USERS[p] for p in USERS}, "collections": COLLECTIONS, "law": law_pages(wanted, b, ws),
-            "docs": [{"id": d.id, "title": d.title, "collection": d.collection, "owner": d.owner, "version": d.version, "effective": d.effective,
-                      "source": d.source, "clauses": [{"id": c.id, "label": c.label, "section": c.title, "number": c.number, "paragraph": c.paragraph,
-                                                      "text": c.text, "refs": [dict(r)["id"] for r in c.refs]} for c in d.chunks]}
-                     for d in sorted(ws.docs.values(), key=lambda d: (list(COLLECTIONS).index(d.collection), d.title))],
-            "wseval": workspace_eval(Retriever(mode="bm25"), ws)}
-    data = json.dumps(data, ensure_ascii=False)
-    html = TEMPLATE.replace("/*__DATA__*/null", data.replace("</", "<\\/"))
-    for name in ("style.css", "ops.js", "app.js"):
-        html = html.replace(f"/*__{name}__*/", (ROOT / "lexrag" / "web" / name).read_text(encoding="utf-8"))
-    out.parent.mkdir(parents=True, exist_ok=True)
-    out.write_text(html, encoding="utf-8")
-    return out
+    if mode == "hybrid":
+        reports = []
+        for m in ("bm25", "dense", "hybrid"):
+            r = retriever if m == "hybrid" else Retriever(mode=m, embedder=retriever.embedder, store=retriever.store)
+            reports += [evaluate(r, split="questions"), evaluate(r, split="held_out")]
+    else:
+        reports = json.loads((ROOT / "evals" / "report.json").read_text(encoding="utf-8"))
 
-
-PERSONAS = ["mira", "jonas", "ana"]
-
-
-def law_pages(ids, b, ws) -> dict:
-    """Each cited provision with the provisions around it in the same article, and the company clauses
-    that rely on it, for reading a citation in context."""
-    from .corpus import load
-    from .service import AMENDED
-    order = list(load())
-    pos = {c.id: i for i, c in enumerate(order)}
-    out = {}
-    for cid in sorted(i for i in ids if i in b):
-        c = b[cid]
-        i = pos[cid]
-        near = [x for x in order[max(0, i - 3): i + 4] if x.regulation == c.regulation and x.kind == c.kind and x.number == c.number]
-        out[cid] = {"id": cid, "label": c.label, "title": c.title, "chapter": c.chapter, "regulation": c.regulation, "url": c.url,
-                    "text": c.text, "amended": AMENDED.get(cid), "context": [{"id": x.id, "label": x.label, "text": x.text[:900]} for x in near],
-                    "relied_on_by": [x.id for x in ws.citing(cid)]}
-    return out
-
-
-def svc_payload() -> dict:
-    """The service run (questions, review, library, the corrigendum, jobs, audit) for the Review and
-    Admin pages. Runs on keyword retrieval with sample answers, so it is the same on every build."""
-    import time as _t
-
-    from .corpus import by_id
-    from .platform.logs import RECENT
-    from .retrieval import Retriever
-    from .service import AMENDED, USERS, demo_run
-    RECENT.clear()
     svc = demo_run(retriever=Retriever(mode="bm25"))
-    when = lambda t: _t.strftime("%a %d %b %H:%M", _t.gmtime(t))  # noqa: E731
-    orig = by_id()
+    orig, law = by_id(), webdata.law()
+    for c in law:
+        c["text"] = svc.text(c["id"])
+        c["anchor"] = c.pop("url").split("#", 1)[1] if "#" in c["url"] else ""
+    changes = [{"id": cid, "label": orig[cid].label, "title": orig[cid].title, "at": "2 December", "what": "Corrected on EUR-Lex (sample)",
+                "parts": [[orig[cid].text, svc.text(cid)]], "law": True, "open": cid} for cid in sorted(AMENDED)]
+    old, new = parse((WORKSPACE / "ai-use-policy.md").read_text(encoding="utf-8")), svc.ws.docs["ai-use"]
+    was = {c.id: c.text for c in old.chunks}
+    parts = [[was.get(c.id, ""), c.text] for c in new.chunks if was.get(c.id) != c.text]
+    changes.append({"id": "ai-use", "label": f"{new.title}, version {new.version}", "title": f"From {new.source}", "at": "3 December", "what": "New clauses",
+                    "parts": parts, "law": False, "open": next(c.id for c in new.chunks if c.id not in was)})
+    plain = lambda r: dict({k: v for k, v in r.items() if not k.startswith("_") and k != "texts"}, status=r["_status"])  # noqa: E731
+    data = {
+        "repo": REPO, "now": svc.s.clock(), "eurlex": {k: v["url"].split("#")[0] for k, v in sources().items()}, "law": law,
+        "law_was": {cid: orig[cid].text for cid in AMENDED}, "docs": webdata.documents(svc.ws), "at": svc.ws.clause_at, "recheck": svc.s.setting("recheck") or {},
+        "flags": [dict({k: f[k] for k in ("clause", "provision", "owner")}, status=f["_status"]) for f in svc.flags()], "rules": webdata.rules(),
+        "asks": asks, "personas": USERS, "collections": COLLECTIONS, "changes": changes,
+        "assessments": [plain(a) for a in svc.s.list("assessments")][::-1], "breaches": [plain(b) for b in svc.s.list("breaches")],
+        "reports": [{"mode": r["mode"], "split": r["split"], "summary": r["summary"],
+                     "rows": [{k: x[k] for k in ("question", "expected", "retrieved", "hit@5", "rank")} for x in r["rows"]] if r["mode"] == "hybrid" else []} for r in reports],
+        "wseval": workspace_eval(Retriever(mode="bm25"), Workspace()), "examples": CHUNK_EXAMPLES, "api": API, "svc": service_run(svc)}
+    data["build"] = hashlib.sha256(json.dumps(data, sort_keys=True).encode()).hexdigest()[:12]
+    return data
+
+
+def service_run(svc) -> dict:
+    """What the sample week left behind: answers, jobs, deliveries, keys and the audit log."""
+    from .service import DEFAULT_SETTINGS, SETTINGS_SPEC
+    from .platform.logs import RECENT
     answers = []
     for a in svc.answers():
         x = a["answer"]
-        answers.append({"key": a["key"], "user": a["user"], "at": when(a["at"]), "question": a["question"], "status": a["_status"],
-                        "reasons": a["reasons"], "covered": x["covered"], "reviewed_by": a.get("reviewed_by") or x.get("reviewed_by"),
-                        "note": a.get("note", ""), "rejected": len(x.get("rejected_citations", [])),
-                        "citations": [{k: c[k] for k in ("id", "label", "regulation", "supporting_text")} for c in x["citations"]]})
-    jobs = svc.jobs.list(limit=1000)
+        answers.append({"key": a["key"], "user": a["user"], "at": when(a["at"]), "question": a["question"], "status": a["_status"], "reasons": a["reasons"],
+                        "reviewed_by": a.get("reviewed_by") or x.get("reviewed_by"), "note": a.get("note", ""), "answer": x["answer"],
+                        "citations": [{k: c[k] for k in ("id", "supporting_text")} for c in x["citations"]]})
+    jobs, kinds = svc.jobs.list(limit=1000), {}
     failed = {r["job"]: r["error"] for r in RECENT if r.get("msg") == "job failed"}
-    kinds = {}
     for j in jobs:
         k = kinds.setdefault(j["kind"], {"kind": j["kind"], "done": 0, "retried": 0, "dead": 0})
         k["done"] += j["status"] == "done"
         k["retried"] += j["attempts"] > 1
         k["dead"] += j["status"] == "dead"
     return {
-        "answers": answers, "users": USERS, "roles": svc.roles.matrix(), "integrations": svc.integrations(),
-        "changes": [{"id": cid, "label": orig[cid].label, "title": orig[cid].title, "before": orig[cid].text, "after": AMENDED[cid]} for cid in sorted(AMENDED)],
-        "library": [{"question": l["question"], "status": l["_status"], "reviewed_by": l["reviewed_by"]} for l in svc.s.list("library")],
-        "kinds": sorted(kinds.values(), key=lambda k: k["kind"]), "counts": svc.jobs.counts(),
-        "notable": [{"id": j["id"], "kind": j["kind"], "attempts": j["attempts"], "status": j["status"], "error": j["last_error"] or failed.get(j["id"]),
-                     "at": when(j["created_at"])} for j in reversed(jobs) if j["attempts"] > 1 or j["status"] != "done"],
-        "audit": [{"at": when(e["at"]), "actor": e["actor"], "action": e["action"], "target": e["target"], "detail": e["detail"], "hash": e["hash"][:10]}
-                  for e in svc.audit.entries(limit=200)],
-        "verify": svc.audit.verify(), "logs": [{k: v for k, v in r.items() if k != "ts"} for r in RECENT][-16:],
-        **round_two(svc, when),
-    }
-
-
-def round_two(svc, when) -> dict:
-    """Workspace, obligation map, change impact, keys, settings and webhooks from the same run."""
-    from .platform.store import MIGRATIONS
-    from .service import DEFAULT_SETTINGS, SETTINGS_SPEC, USERS
-    out_calls = svc.adapters["Outbound webhooks"].calls
-    inbound = [{"at": when(e["at"]), "action": e["action"], "target": e["target"], "detail": e["detail"]}
-               for e in reversed(svc.audit.entries(limit=1000)) if e["target"] and e["target"].startswith("webhook")]
-    sample = "Can we rely on legitimate interest for marketing emails to existing customers?"
-    return {
-        "obligations": svc.obligations(), "history": [dict(h, at=when(h["at"])) for h in svc.s.setting("obligation_history") or []],
-        "flags": [{k: f[k] for k in ("id", "clause", "label", "clause_text", "provision", "owner", "document")} | {"status": f["_status"], "at": when(f["at"])}
-                  for f in svc.flags()],
-        "keys": [{"id": k["id"], "user": k["user_id"], "label": k["label"], "created": when(k["created_at"]),
-                  "revoked": when(k["revoked_at"]) if k["revoked_at"] else None} for k in svc.keys.list()],
+        "answers": answers, "roles": svc.roles.matrix(), "library": [{"question": x["question"]} for x in svc.s.list("library")],
+        "history": [dict(x, at=when(x["at"])) for x in svc.s.setting("obligation_history") or []], "kinds": sorted(kinds.values(), key=lambda k: k["kind"]),
+        "notable": [{"kind": j["kind"], "attempts": j["attempts"], "status": j["status"], "error": j["last_error"] or failed.get(j["id"], ""), "at": when(j["created_at"])}
+                    for j in reversed(jobs) if j["attempts"] > 1],
+        "audit": [{"at": when(e["at"]), "actor": e["actor"], "action": e["action"], "target": e["target"], "hash": e["hash"][:10],
+                   "detail": {"why": e["detail"]["why"]} if (e["detail"] or {}).get("why") else None} for e in svc.audit.entries(limit=200)],
+        "verify": svc.audit.verify(), "integrations": [{"name": a["name"], "mode": a["mode"]} for a in svc.integrations()],
+        "deliveries": [{"event": j["payload"]["event"], "status": j["status"], "at": when(j["created_at"])} for j in jobs if j["kind"] == "webhook.deliver"],
+        "inbound": [{"at": when(e["at"]), "action": e["action"], "detail": {"why": (e["detail"] or {}).get("why")}} for e in svc.audit.entries(limit=1000)
+                    if (e["target"] or "").startswith("webhook")],
+        "keys": [{"id": k["id"], "user": k["user_id"], "label": k["label"], "revoked": bool(k["revoked_at"])} for k in svc.keys.list()],
         "settings": [{"key": k, "value": svc.s.setting(k), "type": SETTINGS_SPEC[k][0].__name__,
-                      "allowed": list(SETTINGS_SPEC[k][1]) if isinstance(SETTINGS_SPEC[k][1], tuple) else SETTINGS_SPEC[k][1]} for k in DEFAULT_SETTINGS],
-        "deliveries": [{"id": j["id"], "event": j["payload"]["event"], "attempts": j["attempts"], "status": j["status"], "at": when(j["created_at"])}
-                       for j in svc.jobs.list(limit=1000) if j["kind"] == "webhook.deliver"][::-1],
-        "signed_example": {"header": out_calls[-1]["headers"]["X-Clause-Signature"], "body": out_calls[-1]["body"]} if out_calls else None,
-        "inbound": inbound, "schema": {"version": svc.s.schema_version(), "migrations": [v for v, _ in MIGRATIONS]},
-        "asked_before": {"question": sample, "matches": svc.similar(sample)},
-        "teams": {u: USERS[u]["team"] for u in USERS},
-    }
+                      "allowed": list(SETTINGS_SPEC[k][1]) if isinstance(SETTINGS_SPEC[k][1], tuple) else SETTINGS_SPEC[k][1]} for k in DEFAULT_SETTINGS]}
 
 
-TEMPLATE = r"""<!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Clause: compliance answers from the law and your own documents</title>
-<style>/*__style.css__*/</style></head><body>
-<div class="banner">Demo on synthetic data: a fictional company's policies and contracts next to the official GDPR and AI Act texts. Answers are samples written for the demo; retrieval, quote checks, team access and the obligation map are real runs.</div>
-<div class="book"><aside class="toc" id="toc" aria-label="Contents"></aside><main class="page" id="page"></main></div>
-<div id="coach"></div>
-<script>const D=/*__DATA__*/null;</script>
-<script>/*__ops.js__*/</script>
-<script>/*__app.js__*/</script>
-</body></html>
-"""
+def render(data: dict) -> str:
+    """One page. The policy names the hash of its script and style, so nothing else can run in it."""
+    read = lambda n: (WEB / n).read_text(encoding="utf-8")  # noqa: E731
+    script = "\n".join(read(n) for n in ("rules.js", "search.js", "docx.js", "state.js", "app.js"))
+    style = read("style.css")
+    sha = lambda t: "'sha256-" + base64.b64encode(hashlib.sha256(t.encode()).digest()).decode() + "'"  # noqa: E731
+    csp = f"default-src 'none'; script-src {sha(script)}; style-src {sha(style)}; img-src data:; base-uri 'none'; form-action 'none'"
+    page = read("page.html")
+    for name, text in (("CSP", csp), ("STYLE", style), ("DATA", json.dumps(data, ensure_ascii=False, separators=(",", ":")).replace("<", "\\u003c")), ("SCRIPT", script)):
+        a, b = page.split(f"__{name}__")
+        page = a + text + b
+    return page
 
 
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(prog="lexrag.site")
     ap.add_argument("--out", default="site/index.html")
+    ap.add_argument("--mode", default="hybrid", choices=["hybrid", "bm25"])
     args = ap.parse_args(argv)
-    print(build(Path(args.out)))
+    out = Path(args.out)
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text(render(payload(args.mode)), encoding="utf-8")
+    print(out)
     return 0
 
 

@@ -21,7 +21,7 @@ jobs:
         with:
           python-version: "3.12"
       - run: pip install -r requirements.txt
-      # real retrieval and eval; the showcase answers come from data/replay.json
+      # real retrieval and eval; the answers to the listed questions are samples from data/replay.json
       - run: python -m lexrag.site --out site/index.html
       - uses: actions/upload-pages-artifact@v3
         with:
