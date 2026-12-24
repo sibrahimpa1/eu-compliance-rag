@@ -63,10 +63,10 @@ def steps(f: dict, done: dict, now: float, policy_hours=None, contract_hours=Non
     out = []
 
     def add(sid, title, ref, due, at, need="yes"):
-        if need == "no":
-            state = "not needed"
-        elif at is not None:
+        if at is not None:       # what was done stays done, whatever the risk is changed to later
             state = "late" if due is not None and at > due else "done"
+        elif need == "no":
+            state = "not needed"
         elif need == "wait":
             state = "waiting"
         else:

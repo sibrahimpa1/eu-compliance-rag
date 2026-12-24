@@ -25,7 +25,7 @@ class Casework:
     """Mixed into Service, which has the store, the audit log, the jobs, the law and the documents."""
 
     def _refuse(self, user, what, why):
-        self.audit.record(user, "refused", what, {"why": why}, self.roles.users.get(user, {}).get("role"))
+        self.s.always(lambda: self.audit.record(user, "refused", what, {"why": why}, self.roles.users.get(user, {}).get("role")))
         raise Forbidden(why)
 
     def _team(self, user):
@@ -37,12 +37,13 @@ class Casework:
             raise Conflict("Someone changed this while you had it open. Open it again.")
 
     # ---------------------------------------------------------------- redlines
-    def _redline_access(self, user, doc_id):
-        """Whoever can read the document and works with the map, and the document's owner."""
+    def _redline_access(self, user, doc_id, write=False):
+        """Whoever can read the document and works with the map, and the document's owner. An auditor or an
+        admin reads; the wording is for the owner and compliance."""
         doc = self.ws.docs.get(doc_id)
         if not doc:
             raise KeyError(doc_id)
-        if doc.collection not in self.collections_for(user) or not (self.roles.can(user, "obligations.read") or doc.owner == user):
+        if doc.collection not in self.collections_for(user) or not (self.roles.can(user, "review.decide" if write else "obligations.read") or doc.owner == user):
             self._refuse(user, f"document:{doc_id}", "Only its owner and compliance can work on this document.")
         return doc
 
@@ -96,7 +97,7 @@ class Casework:
             edit = redline.propose(self.ws, row, self._law_change(row["provision"]))
             if not edit:
                 raise ValueError("Nothing to change: this obligation is met.")
-            doc = self._redline_access(user, edit["document"])
+            doc = self._redline_access(user, edit["document"], write=True)
             rid = f"{obligation}:{h(edit['clause'] + edit['before'] + doc.digest)}"
             old = self.s.get("redlines", rid)
             if old and old["_status"] != "open":
@@ -105,7 +106,7 @@ class Casework:
                 self._same(old, version)
                 edit["after"] = old["after"]
             if text is not None:
-                edit["after"] = redline.clean(text, edit["clause"])
+                edit["after"] = redline.clean(text, edit["clause"], edit["before"])
             with self.s.tx():
                 self.s.put("redlines", rid, dict(edit, id=rid, base=doc.digest, by=user, at=self.s.clock()), status="open")
                 self.audit.record(user, "redline.saved", f"redline:{rid}", {"clause": edit["clause"], "after": edit["after"]}, self.roles.users[user]["role"])
@@ -219,6 +220,8 @@ class Casework:
                 rec["facts"] = assess.check(facts)
             if evidence is not None:
                 rec["evidence"] = self._evidence(user, evidence, rec.get("evidence") or {})
+            if old and rec == bare(old):      # nothing changed: a signature stays where it is
+                return self._assessment_view(old)
             self._next_revision(rec)
             rec.update(changed_by=user, changed_at=self.s.clock())
             aid = aid or "sys-" + h(f"{user}|{rec['name']}|{self.s.clock()}|{len(self.s.list('assessments', limit=100000))}")[:8]
@@ -335,19 +338,19 @@ class Casework:
                     raise ValueError("This case is closed.")
                 if "aware_at" in new and new["aware_at"] != old["facts"]["aware_at"] and old["done"].get("notify") is not None:
                     raise ValueError("The authority has this time already. It can't change now.")
-                if (new.get("risk", old["facts"].get("risk")) or "") != (old["facts"].get("risk") or "") and not self.roles.can(user, "review.decide"):
+                if any((new.get(k, old["facts"].get(k)) or "") != (old["facts"].get(k) or "") for k in breach.CHOICE) and not self.roles.can(user, "review.decide"):
                     self._refuse(user, f"breach:{bid}", "The compliance lead assesses the risk.")
                 rec = bare(old)
             else:
                 if not new.get("title") or not new.get("aware_at"):
                     raise ValueError("A case needs a title and the time you became aware.")
-                if new.get("risk") and not self.roles.can(user, "review.decide"):
+                if any(new.get(k) for k in breach.CHOICE) and not self.roles.can(user, "review.decide"):
                     self._refuse(user, "breach:new", "The compliance lead assesses the risk.")
                 bid = "br-" + h(f"{user}|{new['title']}|{now}|{len(self.s.list('breaches', limit=100000))}")[:8]
                 rec = {"id": bid, "by": user, "at": now, "facts": {}, "done": {}, "log": []}
-            if new.get("processor") and new["processor"] not in self.ws.docs:
+            if new.get("processor") and (new["processor"] not in self.ws.docs or self.ws.docs[new["processor"]].collection != "contracts"):
                 raise ValueError("Pick a contract that exists.")
-            if new.get("title") == "" or ("aware_at" in new and not new["aware_at"]):
+            if ("title" in new and not new["title"]) or ("aware_at" in new and not new["aware_at"]):
                 raise ValueError("A case needs a title and the time you became aware.")
             changed = [k for k, v in new.items() if rec["facts"].get(k) != v]
             rec["facts"] = {**rec["facts"], **new}

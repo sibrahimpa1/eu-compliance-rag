@@ -83,6 +83,7 @@ def resolve_ref(number: str, parens: str, regulation: str):
 
 def parse(text: str) -> Document:
     """Markdown with front matter -> a Document with one chunk per numbered clause."""
+    text = text.lstrip("\ufeff").replace("\r\n", "\n").replace("\r", "\n")      # saved on Windows
     m = re.match(r"^---\n(.*?)\n---\n(.*)$", text, re.S)
     if not m:
         raise ParseError("missing front matter (id, title, collection, owner, version)")

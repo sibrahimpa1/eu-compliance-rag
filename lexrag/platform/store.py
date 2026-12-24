@@ -60,7 +60,7 @@ class Store:
         if path != ":memory:":
             self.db.execute("PRAGMA journal_mode=WAL")
         self.lock = threading.RLock()
-        self._depth = 0
+        self._depth, self._after = 0, []
         self.migrate()
 
     def migrate(self):
@@ -112,6 +112,15 @@ class Store:
                 self.db.execute("COMMIT")
             finally:
                 self._depth = 0
+                after, self._after = self._after, []
+                for fn in after:
+                    fn()
+
+    def always(self, fn):
+        """Run now, or after the open transaction ends, also when it is rolled back: a refusal undoes the
+        work but still belongs in the audit log."""
+        with self.lock:
+            self._after.append(fn) if self._depth else fn()
 
     # records
     def put(self, collection, id, data, status=None, expect_version=None):

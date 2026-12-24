@@ -19,20 +19,56 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass
 
-WORDS = {"one": 1, "two": 2, "three": 3, "four": 4, "five": 5, "six": 6, "seven": 7, "eight": 8, "ten": 10, "twelve": 12, "thirty": 30}
-UNIT_HOURS = {"hour": 1, "day": 24, "working day": 24 * 7 / 5, "week": 168, "month": 24 * 31, "year": 24 * 366}
-PERIOD = re.compile(r"\b(\d+|" + "|".join(WORDS) + r")\s+(working days?|hours?|days?|weeks?|months?|years?)\b", re.I)
+ONES = {w: n for n, w in enumerate("one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen "
+                                    "seventeen eighteen nineteen".split(), 1)}
+TENS = {w: n * 10 for n, w in enumerate("twenty thirty forty fifty sixty seventy eighty ninety".split(), 2)}
+UNIT_HOURS = {"h": 1, "hr": 1, "hour": 1, "day": 24, "week": 168, "month": 24 * 31, "year": 24 * 366}
+# "72 hours", "seventy-two (72) hours", "five business days", "a 14-day period", "within a week"
+PERIOD = re.compile(r"(?:\b([0-9]{1,3}(?:,[0-9]{3})+|[0-9]+(?:\.[0-9]+)?|(?:" + "|".join(TENS) + r")(?:[ -](?:" + "|".join(list(ONES)[:9]) + r"))?|"
+                    + "|".join(ONES) + r")(?:\s*\([a-z0-9 .-]+\))?|(?<=\bwithin )(an?))[\s-]*(?:(working|business)[\s-]+|(?:calendar|consecutive|full|clear|"
+                    r"further|additional|more)\s+)?(hours?|hrs?|h|days?|weeks?|months?|years?)\b", re.I)
+KEPT = re.compile(r"\b(?:keep|kept|retain|stor|archiv|preserv)\w*\b.*\bfor\b[^.;]*$|\bevery\s*$", re.I | re.S)
+OFTEN = re.compile(r"\b(?:every|within)\s*$", re.I)
+EXTENDS = re.compile(r"\b(?:extend\w*|extension|prolong\w*|further)\b[^.;]*$", re.I)
+
+
+def _number(n: str) -> float:
+    n = n.lower()
+    if n[0].isdigit():
+        n = float(n.replace(",", ""))
+        return int(n) if n == int(n) else n
+    parts = re.split(r"[ -]", n)
+    return sum(TENS.get(w) or ONES.get(w) or 1 for w in parts)
+
+
+def spans(text: str) -> list:
+    """Every period stated in a clause: (start, end, phrase, worst-case hours). Working days count as
+    calendar time stretched over weekends, so 5 working days can be 7 days."""
+    out = []
+    for m in PERIOD.finditer(text):
+        unit = m.group(4).lower()
+        hours = _number(m.group(1) or m.group(2)) * UNIT_HOURS[unit if unit in UNIT_HOURS else unit.rstrip("s")]
+        out.append((m.start(), m.end(), m.group(0), hours * 7 / 5 if m.group(3) and unit.startswith("day") else hours))
+    return out
 
 
 def periods(text: str) -> list:
-    """Every period stated in a clause, as (phrase, worst-case hours). Working days count as calendar
-    time stretched over weekends, so 5 working days can be 7 days."""
-    out = []
-    for m in PERIOD.finditer(text):
-        n = m.group(1).lower()
-        n = int(n) if n.isdigit() else WORDS[n]
-        unit = m.group(2).lower().rstrip("s")
-        out.append((m.group(0), n * UNIT_HOURS[unit]))
+    return [(phrase, hours) for _, _, phrase, hours in spans(text)]
+
+
+def limits(o, text: str) -> list:
+    """The periods in a clause that the obligation's limit applies to, each with whether it is within it and
+    the period that would be. How long a record is kept isn't the deadline to notify, how often logs are
+    reviewed isn't how long they are kept, and an extension has its own limit where the law gives one."""
+    out, last = [], 0
+    for start, end, phrase, hours in spans(text):
+        lead, last = text[last:start], end
+        if (o.max_hours is not None and KEPT.search(lead)) or (o.min_hours is not None and OFTEN.search(lead)):
+            continue
+        extra = o.extra_hours is not None and EXTENDS.search(lead) is not None
+        top = o.extra_hours if extra else o.max_hours
+        out.append({"start": start, "end": end, "phrase": phrase, "hours": hours, "extra": extra, "fix": o.extra_fix if extra else o.fix,
+                    "ok": (top is None or hours <= top) and (o.min_hours is None or hours >= o.min_hours)})
     return out
 
 
@@ -50,6 +86,8 @@ class Obligation:
     fix: str = ""                     # the period a redline puts in place of one outside the limit
     home: tuple = ()                  # (document id, section heading): where a missing clause belongs
     wording: str = ""                 # the clause a redline proposes when there is none
+    extra_hours: float | None = None  # how far the law lets the period be extended
+    extra_fix: str = ""
 
 
 OBLIGATIONS = (
@@ -64,7 +102,7 @@ OBLIGATIONS = (
                wording="The Processor shall notify the Controller of a personal data breach within 48 hours of becoming aware of it, as required by "
                        "Article 33(2) of the GDPR."),
     Obligation("erasure-deadline", "Answer erasure requests within one month", "GDPR-article-12-3",
-               ("request",), ("erase", "erasure"), 24 * 31, "one month", fix="one month",
+               ("request",), ("erase", "erasure"), 24 * 31, "one month", fix="one month", extra_hours=24 * 62, extra_fix="two months",
                home=("retention", "Requests from individuals"),
                wording="Requests to erase personal data under Article 17 of the GDPR are answered within one month of receipt."),
     Obligation("sub-processors", "Sub-processors need the controller's written authorisation", "GDPR-article-28-2",
@@ -127,11 +165,11 @@ def evaluate(workspace, changed_since=None) -> list:
         row = {"id": o.id, "title": o.title, "provision": o.provision, "limit": o.limit_text, "clauses": []}
         status = "missing"
         for c in found:
-            stated = periods(c.text)
-            hours = [h for _, h in stated]
+            stated = limits(o, c.text)
+            hours = [x["hours"] for x in stated if not x["extra"] or not x["ok"]]
             worst = None if not hours else min(hours) if o.min_hours else max(hours)
-            ok = worst is None or ((o.max_hours is None or worst <= o.max_hours) and (o.min_hours is None or worst >= o.min_hours))
-            row["clauses"].append({"id": c.id, "label": c.label, "text": c.text, "stated": [p for p, _ in stated],
+            ok = all(x["ok"] for x in stated)
+            row["clauses"].append({"id": c.id, "label": c.label, "text": c.text, "stated": [x["phrase"] for x in stated],
                                    "hours": worst, "ok": ok, "late_start": o.max_hours is not None and bool(LATE_START.search(c.text)), "owner": workspace.doc_of[c.id].owner})
         if row["clauses"]:
             status = "met" if all(c["ok"] for c in row["clauses"]) else "conflict"

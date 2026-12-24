@@ -28,9 +28,9 @@ import time
 from contextlib import asynccontextmanager
 from typing import Any, Dict, List, Optional
 
-from fastapi import Depends, FastAPI, Header, HTTPException, Query, Request
+from fastapi import Depends, FastAPI, Header, HTTPException, Path, Query, Request
 from fastapi.responses import JSONResponse, PlainTextResponse, Response
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, model_validator
 
 from .answer import Answerer
 from .corpus import sources
@@ -88,29 +88,46 @@ app = FastAPI(title="EU compliance assistant (GDPR + AI Act)", version="0.2.0", 
 app.add_middleware(Guards)
 
 
-class AskRequest(BaseModel):
+def whole(v):
+    """JSON may carry half of a character pair (a cut emoji). It can't be stored or sent back, so it becomes the
+    replacement character here, before anything keeps it."""
+    if isinstance(v, str):
+        return v.encode("utf-16", "surrogatepass").decode("utf-16", "replace")
+    if isinstance(v, dict):
+        return {whole(k): whole(x) for k, x in v.items()}
+    return [whole(x) for x in v] if isinstance(v, list) else v
+
+
+class Body(BaseModel):
+    @model_validator(mode="before")
+    @classmethod
+    def _whole(cls, v):
+        return whole(v)
+
+
+class AskRequest(Body):
     question: str = Field(min_length=5, max_length=1000)
 
 
-class Decision(BaseModel):
+class Decision(Body):
     note: str = Field(default="", max_length=2000)
     version: Optional[int] = None
 
 
-class DocumentIn(BaseModel):
+class DocumentIn(Body):
     text: str = Field(min_length=1, max_length=500_000)
 
 
-class SettingIn(BaseModel):
+class SettingIn(Body):
     value: Any = None
 
 
-class RedlineIn(BaseModel):
+class RedlineIn(Body):
     text: Optional[str] = Field(default=None, max_length=4000)
     version: Optional[int] = None
 
 
-class AssessmentIn(BaseModel):
+class AssessmentIn(Body):
     name: Optional[str] = Field(default=None, max_length=200)
     purpose: Optional[str] = Field(default=None, max_length=1000)
     facts: Optional[Dict[str, Any]] = None
@@ -118,12 +135,12 @@ class AssessmentIn(BaseModel):
     version: Optional[int] = None
 
 
-class BreachIn(BaseModel):
+class BreachIn(Body):
     facts: Dict[str, Any]
     version: Optional[int] = None
 
 
-class KeyIn(BaseModel):
+class KeyIn(Body):
     user: str = Field(max_length=60)
     label: str = Field(default="", max_length=120)
 
@@ -465,7 +482,7 @@ def api_errors(user: str = Depends(actor)) -> list:
 
 
 @app.post("/api/errors/{job_id}/{what}")
-def api_error_action(job_id: int, what: str, user: str = Depends(actor)) -> dict:
+def api_error_action(what: str, job_id: int = Path(ge=1, le=2**63 - 1), user: str = Depends(actor)) -> dict:
     if what not in ("retry", "drop"):
         raise HTTPException(404, "Use retry or drop.")
     _guard(_svc().error_action, user, job_id, what)

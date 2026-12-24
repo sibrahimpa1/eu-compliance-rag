@@ -175,7 +175,7 @@ class Service(Casework):
         try:
             self.roles.require(user, perm)
         except Forbidden as e:
-            self.audit.record(user, "refused", perm, {"why": str(e)}, USERS.get(user, {}).get("role"))
+            self.s.always(lambda why=str(e): self.audit.record(user, "refused", perm, {"why": why}, USERS.get(user, {}).get("role")))
             raise
 
     def ask(self, user, question, day):
@@ -205,7 +205,7 @@ class Service(Casework):
         return list(dict.fromkeys(why))
 
     def answers(self):
-        return sorted(self.s.list("answers", limit=1000), key=lambda a: a["at"])
+        return sorted(self.s.list("answers", limit=100000), key=lambda a: a["at"])
 
     # ---------------------------------------------------------------- who may see what
     def sources_of(self, a):

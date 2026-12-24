@@ -80,8 +80,8 @@ def random_workspaces(rnd):
         for t in texts:
             lines = [x for x in t.splitlines() if not (x[:1].isdigit() and rnd.random() < 0.25)]
             t = "\n".join(lines)
-            for a, b in (("5 working days", rnd.choice(["72 hours", "5 working days", "ten days"])), ("48 hours", rnd.choice(["48 hours", "one week"])),
-                         ("one month", rnd.choice(["one month", "six weeks"])), ("4.1 The recruiter records", rnd.choice(["4.1 The recruiter records", "4.1 AI logs are kept for 3 months. The recruiter records"]))):
+            for a, b in (("5 working days", rnd.choice(["72 hours", "5 working days", "ten days", "ten (10) business days", "72 hours and keeps the record for 5 years", "5 days, and in any case within 15 days,"])), ("48 hours", rnd.choice(["48 hours", "one week"])),
+                         ("one month", rnd.choice(["one month", "six weeks", "one month, extendable by two further months,", "one month, extended by six months at most,"])), ("4.1 The recruiter records", rnd.choice(["4.1 The recruiter records", "4.1 AI logs are kept for 3 months. The recruiter records", "4.1 AI logs are kept for 9 months and reviewed every 30 days. The recruiter records"]))):
                 t = t.replace(a, b)
             try:
                 docs.append(parse(t))
@@ -110,7 +110,8 @@ def test_browser_rules_match_python():
     docs = webdata.documents(ws)
     flat = [dict(id=c.id, label=c.label, title=c.title, text=c.text, collection=ws.doc_of[c.id].collection) for c in ws.chunks]
     statuses = {r["id"]: r["status"] for r in evaluate(ws)}
-    texts = [c.text for c in ws.chunks] + ["ten days, 2 weeks and THREE Months", "no period"]
+    texts = [c.text for c in ws.chunks] + ["ten days, 2 weeks and THREE Months", "no period", "seventy-two (72) hours, 1,000 hours or 1.5 days",
+        "five (5) business days, a 14-day period, 48h", "Within a week, then twenty one calendar days", "two further months; 24 hours a day"]
     carries = [[was[k][0], was[k][1], c.text] for k in was for c in ws.chunks]
     carries += [[a, b, a] for a, b in pairs]
     payload = {"rules": webdata.rules(), "law": webdata.law(), "law_was": was, "periods": texts, "diff": pairs, "carry": carries, "map": statuses,

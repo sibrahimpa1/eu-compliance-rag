@@ -509,6 +509,14 @@ document.addEventListener("keydown", e => {
   }
 });
 window.addEventListener("hashchange", () => { editing = null; if (undo === null) hush(); render(); });
+/* A second tab saved: go on from its state, so neither one overwrites what the other did. */
+window.addEventListener("storage", e => {
+  if (e.key !== KEY || !e.newValue) return;
+  let next; try { next = JSON.parse(e.newValue); } catch (x) { return; }
+  if (next.v !== D.build) return;
+  S = next; undo = null; hush();
+  if (!(document.activeElement && document.activeElement.closest(".main input, .main textarea"))) paint();
+});
 /* The clock moves by itself, but never under someone who is typing. */
 setInterval(() => { if (["breaches", "home"].includes(parts()[0]) && !document.hidden && !(document.activeElement && document.activeElement.closest(".main input, .main textarea, .main select"))) render(); }, 30000);
 /* Values on charts, on hover and on focus. */

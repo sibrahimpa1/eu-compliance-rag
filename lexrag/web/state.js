@@ -1,7 +1,7 @@
 /* What a visitor can change in the demo, and who may change it. The same steps as casework.py, on a plain
    object that is saved in the browser. No DOM here; tests/test_parity.py runs these flows against the service. */
 const makeStore = function (D, R) {
-  const law = Object.fromEntries(D.law.map(c => [c.id, c])), lawIds = new Set(Object.keys(law));
+  const law = Object.assign(Object.create(null), Object.fromEntries(D.law.map(c => [c.id, c]))), lawIds = new Set(Object.keys(law));
   const as = R.assessor(D.rules.questions), Q = Object.fromEntries(D.rules.questions.map(q => [q.id, q]));
   const copy = x => JSON.parse(JSON.stringify(x));
   const user = u => D.personas[u];
@@ -46,7 +46,7 @@ const makeStore = function (D, R) {
   function editRedline(S, u, id, wording) {
     const row = map(S).find(r => r.id === id), e = redline(S, row);
     if (!e) throw new Error("Nothing to change: this obligation is met.");
-    e.after = R.clean(wording, e.clause); delete e.effect;
+    e.after = R.clean(wording, e.clause, e.before); delete e.effect;
     S.redlines[id] = { status: "open", edit: e };
   }
   function accept(S, u, id, now) {
@@ -95,6 +95,8 @@ const makeStore = function (D, R) {
     const a = system(S, id);
     if (!mayEdit(u, a.owner)) throw new Error("This assessment belongs to someone else.");
     if (change.name !== undefined && (change.name.trim().length < 2 || change.name.length > 120)) throw new Error("A system needs a name of 2 to 120 characters.");
+    change = Object.assign({}, change); ["name", "purpose"].forEach(k => { if (change[k] !== undefined) change[k] = change[k].trim(); });
+    if (Object.keys(change).every(k => JSON.stringify(change[k]) === JSON.stringify(a[k]))) return;
     nextRevision(a); Object.assign(a, change, { changed_by: u, changed_at: now, status: "draft" });
   }
   function addSystem(S, u, now) {
@@ -163,7 +165,7 @@ const makeStore = function (D, R) {
     const b = breachOf(S, id), f = b.facts;
     if (!mayEdit(u, b.by)) throw new Error("Only compliance and the person who reported it can change this case.");
     if (b.done.close !== undefined) throw new Error("This case is closed.");
-    if (key === "risk") need(u, "review.decide", "The compliance lead assesses the risk.");
+    if (key === "risk" || key === "exempt") need(u, "review.decide", "The compliance lead assesses the risk.");
     if (key === "title" && !value.trim()) throw new Error("A case needs a title.");
     if (key === "aware_at" || key === "processor_aware_at") {
       if (key === "aware_at" && !value) throw new Error("A case needs the time you became aware.");

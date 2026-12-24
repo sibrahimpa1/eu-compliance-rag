@@ -14,7 +14,7 @@ from __future__ import annotations
 import copy
 import re
 
-from .obligations import BY_ID, LATE_START, evaluate, periods
+from .obligations import BY_ID, LATE_START, evaluate, limits
 from .workspace import CLAUSE, HEAD, parse
 
 RANK = {"met": 0, "recheck": 1, "missing": 2, "conflict": 3}
@@ -144,11 +144,11 @@ def propose(workspace, row: dict, law_change: tuple = ()) -> dict | None:
                     before="", after=f"{number}.{para} {o.wording}", why=["no clause covers this"])
     if row["status"] == "conflict":
         c = next(c for c in row["clauses"] if not c["ok"])
-        text, limit = c["text"], o.max_hours if o.max_hours is not None else o.min_hours
-        for phrase, hours in periods(text):
-            if (o.max_hours is not None and hours > limit) or (o.min_hours is not None and hours < limit):
-                text = text.replace(phrase, o.fix)
-                base["why"].append(f"{phrase} is {'longer' if o.max_hours is not None else 'shorter'} than {o.fix}")
+        text, wrong = c["text"], [x for x in limits(o, c["text"]) if not x["ok"]]
+        for x in wrong:
+            base["why"].append(f"{x['phrase']} is {'longer' if o.max_hours is not None else 'shorter'} than {x['fix']}")
+        for x in reversed(wrong):       # from the end, so the places found stay right
+            text = text[:x["start"]] + x["fix"] + text[x["end"]:]
         if LATE_START.search(text):
             text = LATE_START.sub("of becoming aware of the breach", text)
             base["why"].append("the period in the law starts when you become aware, not when the breach is confirmed")
@@ -170,13 +170,28 @@ def place(doc, heading: str) -> tuple:
     return str(max(int(c.number) for c in doc.chunks) + 1), 1
 
 
-def clean(text: str, clause: str) -> str:
-    """An owner's edit as one clause line. The number is the clause's own, whatever was typed."""
-    n, p = clause.rsplit("-", 2)[1:]
+def clean(text: str, clause: str, before: str = "") -> str:
+    """An owner's edit as one clause line. The number is the clause's own, whatever was typed; a paragraph
+    that had none gets none."""
     body = re.sub(r"^\d+\.\d+\s+", "", re.sub(r"\s+", " ", text).strip())
     if not 10 <= len(body) <= 2000:
         raise ValueError("A clause has 10 to 2000 characters.")
+    if before and not CLAUSE.match(before):
+        return body
+    n, p = clause.rsplit("-", 2)[1:]
     return f"{n}.{p} {body}"
+
+
+def _lines_of(lines: list, text: str):
+    """Where a clause stands: one line, or the run of lines a paragraph was joined from."""
+    for i, first in enumerate(lines):
+        got = first.strip()
+        j = i + 1
+        while got and j < len(lines) and len(got) < len(text) and text.startswith(got):
+            got, j = (got + " " + lines[j].strip()).strip(), j + 1
+        if got and got == text:
+            return i, j
+    return None
 
 
 def apply(doc, edit: dict) -> str:
@@ -186,10 +201,10 @@ def apply(doc, edit: dict) -> str:
     lines = body.splitlines()
     number = edit["clause"].rsplit("-", 2)[1]
     if edit["kind"] == "replace":
-        at = [i for i, x in enumerate(lines) if x.strip() == edit["before"]]
+        at = _lines_of(lines, edit["before"])
         if not at:
             raise ValueError("The clause changed since this redline was written.")
-        lines[at[0]] = edit["after"]
+        lines[at[0]:at[1]] = [edit["after"]]
     else:
         section, last = None, None
         for i, x in enumerate(lines):

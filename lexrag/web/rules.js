@@ -2,17 +2,31 @@
    over plain data; tests/test_parity.py runs both sides on the same generated cases. */
 const RULES = (function () {
   const reEsc = s => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-  const words = t => t.split(/\s+/).filter(Boolean);
+  const words = t => t.split(/\s+/).filter(Boolean), none = v => v === undefined || v === null;
 
   /* ---------------------------------------------------- obligation map */
-  const NUM = { one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, ten: 10, twelve: 12, thirty: 30 };
-  const HOURS = { hour: 1, day: 24, "working day": 24 * 7 / 5, week: 168, month: 24 * 31, year: 24 * 366 };
-  function periods(text) {
-    const re = new RegExp("\\b(\\d+|" + Object.keys(NUM).join("|") + ")\\s+(working days?|hours?|days?|weeks?|months?|years?)\\b", "gi");
-    return [...text.matchAll(re)].map(m => {
-      const n = m[1].toLowerCase(), v = /^\d+$/.test(n) ? parseInt(n, 10) : NUM[n];
-      return [m[0], v * HOURS[m[2].toLowerCase().replace(/s+$/, "")]];
+  const ONES = "one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen".split(" ");
+  const TENS = "twenty thirty forty fifty sixty seventy eighty ninety".split(" "), ends = (xs, k) => Object.fromEntries(xs.map((w, i) => [w, k(i)]));
+  const NUM = Object.assign({ a: 1, an: 1 }, ends(ONES, i => i + 1), ends(TENS, i => (i + 2) * 10));
+  const HOURS = { h: 1, hr: 1, hour: 1, day: 24, week: 168, month: 24 * 31, year: 24 * 366 };
+  const PERIOD = new RegExp(`(?:\\b([0-9]{1,3}(?:,[0-9]{3})+|[0-9]+(?:\\.[0-9]+)?|(?:${TENS.join("|")})(?:[ -](?:${ONES.slice(0, 9).join("|")}))?|${ONES.join("|")})(?:\\s*\\([a-z0-9 .-]+\\))?|(?<=\\bwithin )(an?))[\\s-]*`
+    + "(?:(working|business)[\\s-]+|(?:calendar|consecutive|full|clear|further|additional|more)\\s+)?(hours?|hrs?|h|days?|weeks?|months?|years?)\\b", "gi");
+  const KEPT = /\b(?:keep|kept|retain|stor|archiv|preserv)\w*\b.*\bfor\b[^.;]*$|\bevery\s*$/is, OFTEN = /\b(?:every|within)\s*$/i, EXTENDS = /\b(?:extend\w*|extension|prolong\w*|further)\b[^.;]*$/i;
+  const number = n => /^[0-9]/.test(n) ? parseFloat(n.replace(/,/g, "")) : n.toLowerCase().split(/[ -]/).reduce((x, w) => x + NUM[w], 0);
+  const spans = text => [...text.matchAll(PERIOD)].map(m => {
+    const u = m[4].toLowerCase(), hours = number(m[1] || m[2]) * HOURS[u in HOURS ? u : u.replace(/s+$/, "")];
+    return [m.index, m.index + m[0].length, m[0], m[3] && u.startsWith("day") ? hours * 7 / 5 : hours];
+  });
+  const periods = text => spans(text).map(x => [x[2], x[3]]);
+  function limits(o, text) {
+    const out = []; let last = 0;
+    spans(text).forEach(([start, end, phrase, hours]) => {
+      const lead = text.slice(last, start); last = end;
+      if ((!none(o.max_hours) && KEPT.test(lead)) || (!none(o.min_hours) && OFTEN.test(lead))) return;
+      const extra = !none(o.extra_hours) && EXTENDS.test(lead), top = extra ? o.extra_hours : o.max_hours;
+      out.push({ start, end, phrase, hours, extra, fix: extra ? o.extra_fix : o.fix, ok: (none(top) || hours <= top) && (none(o.min_hours) || hours >= o.min_hours) });
     });
+    return out;
   }
   const LATE = /\b(?:of|after|from) (?:the|a) (?:personal data )?breach (?:being|is|has been) confirmed\b/i;
   const LATE_ALL = new RegExp(LATE.source, "gi");
@@ -28,10 +42,10 @@ const RULES = (function () {
       const row = { id: o.id, title: o.title, provision: o.provision, limit: o.limit_text, clauses: [] };
       ws.docs.forEach(d => { if (o.collections.includes(d.collection)) d.clauses.forEach(c => {
         if (!matches(o, c.text)) return;
-        const stated = periods(c.text), hs = stated.map(x => x[1]);
+        const stated = limits(o, c.text), hs = stated.filter(x => !x.extra || !x.ok).map(x => x.hours);
         const worst = hs.length ? (o.min_hours ? Math.min(...hs) : Math.max(...hs)) : null;
-        const ok = worst === null || ((o.max_hours === null || worst <= o.max_hours) && (o.min_hours === null || worst >= o.min_hours));
-        row.clauses.push({ id: c.id, label: c.label, text: c.text, stated: stated.map(x => x[0]), hours: worst, ok, late_start: o.max_hours !== null && LATE.test(c.text), owner: d.owner });
+        const ok = stated.every(x => x.ok);
+        row.clauses.push({ id: c.id, label: c.label, text: c.text, stated: stated.map(x => x.phrase), hours: worst, ok, late_start: o.max_hours !== null && LATE.test(c.text), owner: d.owner });
       }); });
       row.status = !row.clauses.length ? "missing" : row.clauses.every(c => c.ok) ? "met" : "conflict";
       const bad = row.clauses.find(c => !c.ok);
@@ -121,12 +135,9 @@ const RULES = (function () {
     let c, text;
     if (row.status === "conflict") {
       c = row.clauses.find(x => !x.ok); text = c.text;
-      periods(text).forEach(([phrase, hours]) => {
-        if ((o.max_hours !== null && hours > o.max_hours) || (o.min_hours !== null && hours < o.min_hours)) {
-          text = text.split(phrase).join(o.fix);
-          out.why.push(`${phrase} is ${o.max_hours !== null ? "longer" : "shorter"} than ${o.fix}`);
-        }
-      });
+      const wrong = limits(o, text).filter(x => !x.ok);
+      wrong.forEach(x => out.why.push(`${x.phrase} is ${o.max_hours !== null ? "longer" : "shorter"} than ${x.fix}`));
+      wrong.reverse().forEach(x => { text = text.slice(0, x.start) + x.fix + text.slice(x.end); });
       if (LATE.test(text)) { text = text.replace(LATE_ALL, "of becoming aware of the breach"); out.why.push("the period in the law starts when you become aware, not when the breach is confirmed"); }
     } else if (row.status === "recheck" && law) {
       c = row.clauses[0];
@@ -136,10 +147,10 @@ const RULES = (function () {
     const doc = ws.docs.find(d => d.clauses.some(x => x.id === c.id));
     return Object.assign(out, { kind: "replace", document: doc.id, clause: c.id, heading: "", before: c.text, after: text });
   }
-  function clean(text, clause) {
+  function clean(text, clause, before) {
     const [n, p] = clause.split("-").slice(-2), body = text.replace(/\s+/g, " ").trim().replace(/^\d+\.\d+\s+/, "");
     if (body.length < 10 || body.length > 2000) throw new Error("A clause has 10 to 2000 characters.");
-    return `${n}.${p} ${body}`;
+    return before && !/^\d+\.\d+\s+\S/.test(before) ? body : `${n}.${p} ${body}`;
   }
   function refsIn(text, lawIds) {
     const out = [];
@@ -284,7 +295,7 @@ const RULES = (function () {
   }
 
   /* ---------------------------------------------------- the breach clock (seconds) */
-  const HOUR = 3600, LIMIT = 72 * HOUR, none = v => v === undefined || v === null, blank = v => none(v) || v === "";
+  const HOUR = 3600, LIMIT = 72 * HOUR, blank = v => none(v) || v === "";
   const ITEMS = [["nature", "What happened"], ["subjects", "Who is affected"], ["subjects_n", "How many people"], ["records", "Which data"], ["records_n", "How many records"],
     ["contact", "Contact point"], ["consequences", "Likely consequences"], ["measures", "Measures taken or planned"]];
   const missing = f => ITEMS.filter(([k]) => blank(f[k])).map(([k]) => k);
@@ -293,7 +304,7 @@ const RULES = (function () {
     const aware = f.aware_at, risk = f.risk || "", out = [];
     const add = (id, title, ref, due, at, need) => {
       at = none(at) ? null : at;
-      const state = need === "no" ? "not needed" : at !== null ? (due !== null && at > due ? "late" : "done") : need === "wait" ? "waiting" : due !== null && now > due ? "overdue" : "due";
+      const state = at !== null ? (due !== null && at > due ? "late" : "done") : need === "no" ? "not needed" : need === "wait" ? "waiting" : due !== null && now > due ? "overdue" : "due";
       out.push({ id, title, ref, due, at, state });
     };
     if (f.processor && f.processor_aware_at) add("processor", "Processor told us", "GDPR-article-33-2", contract ? f.processor_aware_at + contract * HOUR : null, aware);
