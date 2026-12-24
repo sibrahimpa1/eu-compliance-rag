@@ -21,7 +21,7 @@ const RULES = (function () {
   function limits(o, text) {
     const out = []; let last = 0;
     spans(text).forEach(([start, end, phrase, hours]) => {
-      const lead = text.slice(last, start); last = end;
+      const lead = text.slice(Math.max(last, start - 300), start); last = end;
       if ((!none(o.max_hours) && KEPT.test(lead)) || (!none(o.min_hours) && OFTEN.test(lead))) return;
       const extra = !none(o.extra_hours) && EXTENDS.test(lead), top = extra ? o.extra_hours : o.max_hours;
       out.push({ start, end, phrase, hours, extra, fix: extra ? o.extra_fix : o.fix, ok: (none(top) || hours <= top) && (none(o.min_hours) || hours >= o.min_hours) });
@@ -352,6 +352,6 @@ const RULES = (function () {
   }
   const letter = f => [["What happened", f.nature || null], ["What it could mean for you", f.consequences || null], ["What we are doing", f.measures || null], ["Who to contact", f.contact || null]].map(r => r.concat("GDPR-article-34-2"));
 
-  return { periods, evaluate, diff, marks, carry, propose, clean, applyEdit, preview, assessor, steps, blocked, missing, notification, letter, ITEMS, HOUR };
+  return { periods, limits, evaluate, diff, marks, carry, propose, clean, applyEdit, preview, assessor, steps, blocked, missing, notification, letter, ITEMS, HOUR };
 })();
 if (typeof module !== "undefined") module.exports = RULES;

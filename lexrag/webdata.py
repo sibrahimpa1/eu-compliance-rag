@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import dataclasses
 
-from . import assess, retrieval, workspace
+from . import assess, contract, retrieval, workspace
 from .corpus import load
 from .obligations import OBLIGATIONS
 
@@ -11,7 +11,8 @@ from .obligations import OBLIGATIONS
 def rules() -> dict:
     return {"obligations": [dataclasses.asdict(o) for o in OBLIGATIONS], "questions": assess.QUESTIONS, "classes": assess.CLASSES,
             "words": {"stop": sorted(retrieval.STOP), "glossary": retrieval.GLOSSARY, "gdpr_terms": retrieval.GDPR_TERMS,
-                      "ai_terms": retrieval.AI_TERMS, "synonyms": workspace.SYNONYMS}}
+                      "ai_terms": retrieval.AI_TERMS, "synonyms": workspace.SYNONYMS},
+            "contract": dict(contract.WORDS, items=contract.ITEMS)}
 
 
 def law() -> list:

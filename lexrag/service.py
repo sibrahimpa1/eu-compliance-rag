@@ -527,6 +527,26 @@ class Service(Casework):
         if approve:
             self._event("answer.approved", {"key": key, "question": rec["question"], "reviewed_by": user})
 
+    # ---------------------------------------------------------------- a contract from outside
+    def check_contract(self, user, data, picked=None):
+        """Checked and forgotten: the audit log gets the hash and the result, never the text."""
+        from . import contract
+        self._require(user, "ask")
+        c, results, planned = contract.report(data, picked)
+        self.audit.record(user, "contract.checked", f"contract:{hashlib.sha256(data if isinstance(data, bytes) else data.encode()).hexdigest()[:12]}",
+                          {r["id"]: r["status"] for r in results}, USERS[user]["role"])
+        return {"title": c["title"], "paragraphs": [b["text"] for b in c["blocks"]], "results": results, "changes": planned,
+                "covered": sum(r["status"] == "covered" for r in results), "of": len(results)}
+
+    def redline_contract(self, user, data, picked=None):
+        import time as _t
+
+        from . import contract
+        self._require(user, "ask")
+        out = contract.redlined(data, USERS[user]["name"], _t.strftime("%Y-%m-%dT%H:%M:%SZ", _t.gmtime(self.s.clock())), picked)
+        self.audit.record(user, "contract.redlined", f"contract:{hashlib.sha256(data if isinstance(data, bytes) else data.encode()).hexdigest()[:12]}", {}, USERS[user]["role"])
+        return out
+
     # ---------------------------------------------------------------- the official texts
     def check_texts(self, user, day):
         self._require(user, "corpus.check")

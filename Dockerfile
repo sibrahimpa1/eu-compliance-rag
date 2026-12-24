@@ -13,6 +13,7 @@ COPY lexrag ./lexrag
 COPY data/corpus.json data/replay.json ./data/
 COPY data/raw ./data/raw
 COPY data/workspace ./data/workspace
+COPY data/samples ./data/samples
 COPY evals ./evals
 
 # the service writes only to /app/var; everything else in the image is read-only for it

@@ -17,6 +17,7 @@ outbound webhooks, SLACK_WEBHOOK_URL sends review notices to Slack.
     GET  /api/answers, /api/review, /api/library
     POST /api/review/{key}/approve|reject  {"note": ...}: compliance lead only, never your own question
     POST /api/texts/check                  compare EUR-Lex with the index; changed provisions re-index
+    POST /api/contracts/check|redline      a .docx or text as the body; nothing of it is stored
     GET  /api/jobs, /api/errors, /api/audit, /api/logs; POST /api/errors/{job}/retry|drop
     PUT  /api/settings/{key}; POST /api/worker/run
 """
@@ -29,10 +30,12 @@ from contextlib import asynccontextmanager
 from typing import Any, Dict, List, Optional
 
 from fastapi import Depends, FastAPI, Header, HTTPException, Path, Query, Request
+from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import JSONResponse, PlainTextResponse, Response
 from pydantic import BaseModel, Field, model_validator
 
 from .answer import Answerer
+from .contract import Unreadable
 from .corpus import sources
 from .platform.http import Guards
 from .platform.worker import Worker
@@ -207,6 +210,8 @@ def _guard(fn, *a):
         raise HTTPException(403, str(e))
     except KeyError:
         raise HTTPException(404, "Not found.")
+    except Unreadable as e:
+        raise HTTPException(422, str(e))
     except Conflict as e:
         raise HTTPException(409, str(e))
     except ValueError as e:
@@ -408,6 +413,34 @@ def api_redline_docx(rid: str, user: str = Depends(actor)) -> Response:
     data = _guard(_svc().redline_docx, user, rid)
     return Response(data, media_type="application/vnd.openxmlformats-officedocument.wordprocessingml.document",
                     headers={"Content-Disposition": "attachment; filename=redline.docx"})
+
+
+DOCX = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+
+
+async def _contract(request: Request, only: Optional[str]):
+    from .contract import ITEMS
+    body = await request.body()
+    picked = None if only is None else [x for x in only.split(",") if x]
+    if picked and set(picked) - {i["id"] for i in ITEMS}:
+        raise HTTPException(422, "only takes: " + ", ".join(i["id"] for i in ITEMS))
+    return (body if body[:2] == b"PK" else body.decode("utf-8", "replace")), picked
+
+
+@app.post("/api/contracts/check")
+async def api_check_contract(request: Request, only: Optional[str] = Query(default=None, max_length=200), user: str = Depends(actor)) -> dict:
+    """The body is the contract itself: a .docx, or text. What Article 28(3) and 33(2) of the GDPR ask of it, clause by
+    clause, and the changes that would close the gaps. Nothing of it is kept."""
+    data, picked = await _contract(request, only)
+    return await run_in_threadpool(_guard, _svc().check_contract, user, data, picked)
+
+
+@app.post("/api/contracts/redline")
+async def api_redline_contract(request: Request, only: Optional[str] = Query(default=None, max_length=200), user: str = Depends(actor)) -> Response:
+    """The same body back as a Word file with those changes tracked."""
+    data, picked = await _contract(request, only)
+    out = await run_in_threadpool(_guard, _svc().redline_contract, user, data, picked)
+    return Response(out, media_type=DOCX, headers={"Content-Disposition": "attachment; filename=contract-redline.docx"})
 
 
 @app.get("/api/assessments/questions")

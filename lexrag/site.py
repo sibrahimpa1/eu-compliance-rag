@@ -31,7 +31,7 @@ API = [["POST /api/questions", "Ask, from the collections your team can read"], 
        ["POST /api/review/{key}/approve|reject", "Decide on an answer"], ["GET /api/obligations", "The obligation map"], ["GET /api/redlines", "The change that closes each open row"],
        ["PUT /api/redlines/{obligation}", "Save or edit a redline"], ["POST /api/redlines/{id}/accept|reject|undo", "The document owner decides"], ["GET /api/redlines/{id}/docx", "Word file with tracked changes"],
        ["GET|POST /api/assessments", "AI system assessments"], ["POST /api/assessments/{id}/sign", "Sign a revision"], ["GET|POST /api/breaches", "Breach cases"],
-       ["POST /api/breaches/{id}/notify|complete|people|close", "Record a step"], ["POST /api/documents", "Add or update a document"], ["POST /api/webhooks/documents", "Signed change notice"],
+       ["POST /api/breaches/{id}/notify|complete|people|close", "Record a step"], ["POST /api/contracts/check|redline", "Check a processor's contract, or get it back with tracked changes"], ["POST /api/documents", "Add or update a document"], ["POST /api/webhooks/documents", "Signed change notice"],
        ["POST /api/texts/check", "Compare EUR-Lex with the index"], ["GET /api/audit", "The audit log"], ["GET /health, /ready", "Liveness and readiness"]]
 
 
@@ -88,7 +88,8 @@ def payload(mode: str = "hybrid") -> dict:
         "assessments": [plain(a) for a in svc.s.list("assessments")][::-1], "breaches": [plain(b) for b in svc.s.list("breaches")],
         "reports": [{"mode": r["mode"], "split": r["split"], "summary": r["summary"],
                      "rows": [{k: x[k] for k in ("question", "expected", "retrieved", "hit@5", "rank")} for x in r["rows"]] if r["mode"] == "hybrid" else []} for r in reports],
-        "wseval": workspace_eval(Retriever(mode="bm25"), Workspace()), "examples": CHUNK_EXAMPLES, "api": API, "svc": service_run(svc)}
+        "wseval": workspace_eval(Retriever(mode="bm25"), Workspace()), "examples": CHUNK_EXAMPLES, "api": API, "svc": service_run(svc),
+        "sample": (WORKSPACE.parent / "samples" / "supplier-draft.md").read_text(encoding="utf-8")}
     data["build"] = hashlib.sha256(json.dumps(data, sort_keys=True).encode()).hexdigest()[:12]
     return data
 
@@ -129,7 +130,7 @@ def service_run(svc) -> dict:
 def render(data: dict) -> str:
     """One page. The policy names the hash of its script and style, so nothing else can run in it."""
     read = lambda n: (WEB / n).read_text(encoding="utf-8")  # noqa: E731
-    script = "\n".join(read(n) for n in ("rules.js", "search.js", "docx.js", "state.js", "icons.js", "app.js"))
+    script = "\n".join(read(n) for n in ("rules.js", "search.js", "docx.js", "contract.js", "state.js", "icons.js", "app.js"))
     font = base64.b64encode((WEB / "fonts" / "figtree.woff2").read_bytes()).decode()
     style = read("style.css").replace("__FONT__", f"data:font/woff2;base64,{font}")
     sha = lambda t: "'sha256-" + base64.b64encode(hashlib.sha256(t.encode()).digest()).decode() + "'"  # noqa: E731

@@ -46,7 +46,7 @@ const seg = (label, xs) => `<nav class="seg" aria-label="${label}">${xs.map(([h,
 const row = (href, on, main, side, sub, lead) => `<a class="row${on ? " on" : ""}" href="${href}"${on ? ' aria-current="true"' : ""}>${lead || ""}<span class="rm">${main}${sub ? `<small>${sub}</small>` : ""}</span>${side || ""}</a>`;
 const field = (id, label, control, hint) => `<div class="field"><label for="${id}">${esc(label)}</label>${control}${hint ? `<small>${hint}</small>` : ""}</div>`;
 const meter = (w, tone, label) => `<div class="bar ${tone || ""}"${label ? ` role="img" aria-label="${esc(label)}"` : ' aria-hidden="true"'}><i data-w="${w}"></i></div>`;
-const ring = (part, big, small, cls) => `<div class="ring ${cls || ""}"><svg viewBox="0 0 36 36" aria-hidden="true"><circle class="bg" cx="18" cy="18" r="15.915"/>${part > 0 ? `<circle class="fg" cx="18" cy="18" r="15.915" stroke-dasharray="${Math.min(100, Math.max(1, part)).toFixed(1)} 100"/>` : ""}</svg><div class="mid"><b>${big}</b><span>${small}</span></div></div>`;
+const ring = (part, big, small, cls, then) => `<div class="ring ${cls || ""}"><svg viewBox="0 0 36 36" aria-hidden="true"><circle class="bg" cx="18" cy="18" r="15.915"/>${then > part ? `<circle class="fg then" cx="18" cy="18" r="15.915" stroke-dasharray="${then.toFixed(1)} 100"/>` : ""}${part > 0 ? `<circle class="fg" cx="18" cy="18" r="15.915" stroke-dasharray="${Math.min(100, Math.max(1, part)).toFixed(1)} 100"/>` : ""}</svg><div class="mid"><b>${big}</b><span>${small}</span></div></div>`;
 const split = (left, right, o) => `<div class="split ${o && o.cls || ""}"><section class="stack${o && o.pane === "left" ? " pane" : ""}" id="left" tabindex="-1" aria-label="${o && o.l || "List"}">${left}</section><section class="stack${o && o.pane === "left" ? "" : " pane"}" id="right" tabindex="-1" aria-label="${o && o.r || "Details"}">${right}</section></div>`;
 const listed = (o, left, right) => split(left, `<a class="back only-narrow" href="${o.back}">${ico("arrow-left")}Back</a>${right}`, { cls: `list pick${o.deep ? " deep" : ""}`, pane: "left" });
 function marked(text, quote) {
@@ -113,7 +113,7 @@ function home() {
   const hero = live ? heroBreach(live) : `<section class="card hero herocard"><div><span class="badge">${ico("scale")}GDPR and AI Act</span></div><div class="hero-body"><div><h2 class="title">Ask before you decide</h2><p class="muted">Every answer opens its source.</p></div></div>${go("#ask", "Ask a question")}</section>`;
   const list = jobs.length ? jobs.map(([i, tone, t, sub, b, href]) => row(href, false, esc(t), b, sub, tile(i, tone))).join("") : empty("Nothing waits for you.", "", "check");
   const news = D.changes.map(c => row(`#changes/${c.id}`, false, esc(c.label), "", `${esc(c.at)}, ${esc(c.what.charAt(0).toLowerCase() + c.what.slice(1))}`, tile(c.law ? "landmark" : "file-pen-line"))).join("");
-  return head("Overview", `${esc(P().team)}, Fernhill Logistics`, `<form class="askbar" data-form="ask"><label class="sr" for="q">Ask about the law or your documents</label>${ico("search")}<input id="q" name="q" maxlength="500" autocomplete="off" placeholder="Ask about the law or your documents"></form>`)
+  return head("Overview", `${esc(P().team)}, Fernhill Logistics`, `${checkLink()}<form class="askbar" data-form="ask"><label class="sr" for="q">Ask about the law or your documents</label>${ico("search")}<input id="q" name="q" maxlength="500" autocomplete="off" placeholder="Ask about the law or your documents"></form>`)
     + `<div class="grid g4">${kpis}</div><div class="grid g-side">${main}${hero}</div><div class="grid g-side free">${card("list-checks", "Needs you", list, jobs.length ? `<span class="badge accent">${jobs.length}</span>` : "", "flush")}<div class="stack">${card("git-compare-arrows", "Latest changes", news, "", "flush")}${mineS.length ? card("bot", "AI systems", mineS.map(a => { const r = ST.result(S, a); return `<a class="row" href="#systems/${a.id}"><span class="rm">${esc(a.name)}<small>${esc(className(r))}</small></span><span class="mini">${ladder(r)}</span></a>`; }).join(""), "", "flush") : ""}</div></div>`;
 }
 
@@ -141,7 +141,7 @@ const closed = col => `<div class="card">${empty(`${P().team} can't read ${D.col
 function docPage(d, id, quote) {
   let sec = "";
   const gone = quote && !ST.holds(S, { id, supporting_text: quote });
-  return `<article class="card"><header class="rhead">${tile(from(id))}<div><h2 class="title">${esc(d.title)}</h2><p>Version ${d.version}, ${esc(name(d.owner))}, ${esc(d.source)}</p></div></header>${gone ? note("The quoted words are no longer in this text.") : ""}
+  return `<article class="card"><header class="rhead">${tile(from(id))}<div><h2 class="title">${esc(d.title)}</h2><p>Version ${d.version}, ${esc(name(d.owner))}, ${esc(d.source)}</p></div>${d.collection === "contracts" ? `<a class="btn sm" href="#check/doc/${esc(d.id)}">${ico("file-search")}<span>Check</span></a>` : ""}</header>${gone ? note("The quoted words are no longer in this text.") : ""}
     <div class="legal doc">${d.clauses.map(c => { const h = c.number !== sec ? `<h3>${esc(c.number)}. ${esc(c.section)}</h3>` : ""; sec = c.number;
       return `${h}<div class="cl${c.id === id ? " here" : ""}" id="p-${esc(c.id)}"><a href="#read/${esc(c.id)}">${esc(c.number)}.${esc(c.paragraph)}</a><div><p>${c.id === id ? marked(body(c.text), quote && body(quote)) : esc(body(c.text))}</p>${c.refs.length ? `<small>${c.refs.map(r => link(r)).join(", ")}</small>` : ""}</div></div>`; }).join("")}</div></article>`;
 }
@@ -199,12 +199,12 @@ function review(key) {
 const ORDER = ["conflict", "recheck", "missing", "met"];
 let editing = null, only = "";
 function mapView(id, sub) {
-  if (!ST.can(who.id, "obligations.read")) return { html: `${head("Obligations")}<div class="card">${empty("Compliance, admins and auditors work with this map.", asMira(), "lock")}</div>` };
+  if (!ST.can(who.id, "obligations.read")) return { html: `${head("Obligations", "", checkLink())}<div class="card">${empty("Compliance, admins and auditors work with this map.", asMira(), "lock")}</div>` };
   if (id === "only") { only = ORDER.includes(sub) ? sub : ""; id = null; }
   const all = ST.map(S).sort((a, b) => ORDER.indexOf(a.status) - ORDER.indexOf(b.status)), picked = all.find(x => x.id === id);
   if (picked && only && picked.status !== only) only = "";
   const rows = all.filter(x => !only || x.status === only), r = picked || rows[0], n = s => all.filter(x => x.status === s).length;
-  const top = head("Obligations", "", `<div class="seg" role="group" aria-label="Status">${[["", "All", all.length]].concat(ORDER.map(s => [s, WORD[s], n(s)])).map(([s, t, k]) => `<button type="button" data-do="only" data-to="${s}" aria-pressed="${s === only}">${t} <span class="n">${k}</span></button>`).join("")}</div>`);
+  const top = head("Obligations", "", `${checkLink()}<div class="seg" role="group" aria-label="Status">${[["", "All", all.length]].concat(ORDER.map(s => [s, WORD[s], n(s)])).map(([s, t, k]) => `<button type="button" data-do="only" data-to="${s}" aria-pressed="${s === only}">${t} <span class="n">${k}</span></button>`).join("")}</div>`);
   const left = `<section class="card flush">${rows.length ? rows.map(x => row(`#map/${x.id}`, x === r, esc(x.title), "", esc(ST.label(S, x.provision)), tile(GLYPH[x.status], TONE[x.status]))).join("") : empty("Nothing here.")}</section>`;
   if (!r) return { html: top + left };
   const e = ST.redline(S, r), done = S.redlines[r.id] && S.redlines[r.id].status === "accepted" ? S.redlines[r.id] : null, o = D.rules.obligations.find(x => x.id === r.id);
@@ -227,6 +227,50 @@ function mapView(id, sub) {
     ${card("landmark", D.law_was[r.provision] ? "The law, with a sample correction" : "The law", `<div class="legal"><p>${esc(clip(ST.text(S, r.provision), 700))}</p></div>`, link(r.provision, "Open"))}
     ${moves.length ? card("history", "History", `<ol class="when">${moves.map(m => `<li>${flow(m[1], m[2])}<small>${esc(m[0])}</small></li>`).join("")}</ol>`) : ""}`;
   return { deep: !!picked, html: top + listed({ back: "#map", deep: !!picked }, left, right) };
+}
+
+/* ------------------------------------------------------------ check a contract */
+/* The contract being checked: {src, results, picked, seen}. It lives in this variable only and is never saved. */
+let deal = null, draft = "";
+const HELD = { covered: ["check", "good", "Covered"], partial: ["circle-dashed", "warn", "Incomplete"], missing: ["plus", "warn", "Missing"], conflict: ["x", "bad", "Conflict"] };
+const checkLink = cls => `<a class="btn ${cls || ""}" href="#check">${ico("file-search")}<span>Check a contract</span></a>`;
+function take(src) { const results = CONTRACT.check(D.rules, src.contract); deal = { src, results, picked: results.filter(r => r.status !== "covered").map(r => r.id), seen: null }; }
+async function takeFile(file) {
+  if (!file) return;
+  try {
+    if (file.size > 20e6) throw new Error("This file is too large.");
+    const b = new Uint8Array(await file.arrayBuffer()), is = t => [...t].every((c, i) => b[i] === c.charCodeAt(0));
+    if (is("%PDF")) throw new Error("A PDF can't carry changes. Use the Word file, or paste the text.");
+    if (!is("PK") && b.subarray(0, 4000).includes(0)) throw new Error("Use a Word file (.docx) or text.");
+    take(is("PK") ? await CONTRACT.open(b) : { contract: CONTRACT.fromText(new TextDecoder().decode(b)) }); deal.file = file.name; if (deal.src.contract.title === "Contract") deal.src.contract.title = file.name.replace(/\.\w+$/, "");
+  } catch (e) { toast(e.message, false, true); return; }
+  showDeal();
+}
+const showDeal = () => { hush(); if (location.hash === "#check/result") render(); else location.hash = "check/result"; };
+const asText = d => { let s = ""; return `# ${d.title}\n\n` + d.clauses.map(c => { const h = c.number !== s ? `## ${c.number}. ${c.section}\n` : ""; s = c.number; return `${h}${c.text}\n`; }).join("\n"); };
+function checkView(kind, id) {
+  const mine = S.docs.filter(d => d.collection === "contracts" && ST.reads(who.id, d.collection)), doc = kind === "doc" && mine.find(d => d.id === id), key = kind === "sample" ? "sample" : doc ? `${id}:${doc.version}` : "";
+  if (key && (!deal || deal.key !== key)) { take({ contract: CONTRACT.fromText(doc ? asText(doc) : D.sample) }); deal.key = key; }
+  if (deal && (key || (kind === "result" && (!deal.key || deal.key === "sample")))) return { html: checked() };
+  const top = `<div><a class="back" href="#map">${ico("arrow-left")}Obligations</a>${head("Check a contract", "It stays in this browser.")}</div>`;
+  return { html: `${top}<div class="split"><section class="stack" id="left"><form class="card" data-form="check"><label class="drop" for="file">${tile("upload")}<b>Drop a Word file here</b><span class="muted">or choose one: .docx, .txt, .md</span><input id="file" type="file" accept=".docx,.txt,.md"></label>
+    ${field("paste", "Or paste the text", `<textarea id="paste" rows="8">${esc(draft)}</textarea>`)}<div class="acts"><button class="btn primary">${ico("file-search")}<span>Check</span></button></div></form></section>
+    <section class="stack" id="right"><section class="card flush"><header class="card-head">${chip("briefcase", "Open one")}</header>${row("#check/sample", false, "Harbour Route Software", "", "A supplier's draft (sample)", tile("file-pen-line"))}${mine.map(d => row(`#check/doc/${d.id}`, false, esc(d.title), "", `Version ${d.version}`, tile("briefcase"))).join("")}</section></section></div>` };
+}
+function checked() {
+  const { src, results, picked, seen } = deal, blocks = src.contract.blocks, plan = CONTRACT.plan(D.rules, src.contract, results, picked), edit = new Map(plan.edits.map(e => [e.at, e.cuts]));
+  const ok = results.filter(r => r.status === "covered").length, after = ok + results.filter(r => picked.includes(r.id)).length, tags = i => results.filter(r => r.clauses.includes(i));
+  const added = plan.section.map((t, i) => `<div class="pl${i ? "" : " h"} new"><ins>${esc(t)}</ins></div>`).join("");
+  const cutUp = (t, cuts) => { let at = 0; return cuts.map(([a, b, n]) => { const x = `${esc(t.slice(at, a))}<del>${esc(t.slice(a, b))}</del>${n ? ` <ins>${esc(n)}</ins>` : ""}`; at = b; return x; }).join("") + esc(t.slice(at)); };
+  const paper = blocks.map((b, i) => {
+    const t = tags(i), worst = t.find(r => r.status === "conflict") || t.find(r => r.status === "partial") || t[0], on = seen && t.some(r => r.id === seen);
+    return `<div class="pl${b.head ? " h" : ""}${t.length ? " hit s-" + worst.status : ""}${on ? " on" : ""}" id="pl-${i}"><p>${edit.has(i) ? cutUp(b.text, edit.get(i)) : esc(b.text)}</p>${t.length ? `<small>${esc(t.map(r => r.title).join(", "))}</small>` : ""}</div>${i === plan.after ? added : ""}`;
+  }).join("");
+  const list = results.map(r => { const [i, tone, word] = HELD[r.status], can = r.status !== "covered"; return `<li class="${r.id === seen ? "on" : ""}">${can ? `<input type="checkbox" id="fix-${r.id}" data-fix="${r.id}"${picked.includes(r.id) ? " checked" : ""} aria-label="Change: ${esc(r.title)}">` : `<span class="okay">${ico("check")}</span>`}<button type="button" class="see" id="see-${r.id}" data-do="see" data-id="${r.id}" aria-pressed="${r.id === seen}"><b>${esc(r.title)}</b><small>${esc(r.lacks.length ? "Lacks " + r.lacks.join(" and ") : r.label)}</small></button><span class="badge ${tone}">${ico(i)}${word}</span></li>`; }).join("");
+  return `<div><a class="back" href="#check">${ico("arrow-left")}Check another</a>${head(esc(src.contract.title), deal.file ? esc(deal.file) : "", "")}</div>
+    ${split(`<article class="card paper">${paper}</article>`, `<section class="card hero"><div class="hero-body">${ring(100 * ok / results.length, `${ok}<small>/${results.length}</small>`, "covered", "", 100 * after / results.length)}<div><h2 class="title">${ok === results.length ? "Nothing to change" : picked.length ? `${after} of ${results.length} with ${many(picked.length, "change")}` : `${ok} of ${results.length} covered`}</h2><p class="muted">GDPR Articles 28(3) and 33(2)</p></div></div>
+      ${ok === results.length ? "" : `<div class="acts">${btn("contractword", "Word with tracked changes", "", !picked.length, {}, "download")}</div>`}</section>
+      <section class="card"><header class="card-head">${chip("list-checks", "What it must contain")}<span class="end">${link("GDPR-article-28-3", "The law")}</span></header><ul class="musts">${list}</ul></section>`, { cls: "flip", l: "The contract", r: "Result" })}`;
 }
 
 /* ------------------------------------------------------------ AI systems */
@@ -396,7 +440,7 @@ curl -s localhost:8000/api/questions \\
 
 /* ------------------------------------------------------------ frame, routing */
 const NAV = [["home", "Overview", "layout-dashboard"], ["ask", "Ask", "message-circle-question-mark"], ["map", "Obligations", "shield-check"], ["systems", "AI systems", "bot"], ["breaches", "Breaches", "siren"], ["docs", "Sources", "library"]];
-const HOME = { home: "home", ask: "ask", review: "ask", map: "map", systems: "systems", breaches: "breaches", docs: "docs", read: "docs", changes: "docs", admin: "admin", eval: "admin", chunking: "admin", api: "admin" };
+const HOME = { home: "home", ask: "ask", review: "ask", map: "map", check: "map", systems: "systems", breaches: "breaches", docs: "docs", read: "docs", changes: "docs", admin: "admin", eval: "admin", chunking: "admin", api: "admin" };
 const parts = () => (location.hash.slice(1) || "home").split("/").map(x => { try { return decodeURIComponent(x); } catch (e) { return x; } });
 $("logo").innerHTML = `<span class="mark">${ico("scale")}</span><span>Clause<small>Fernhill Logistics</small></span>`;
 let last = "", lastHash = null;
@@ -407,7 +451,7 @@ function frame(home) {
 }
 function render() {
   let [v, a, b, c] = parts(); if (!Object.keys(HOME).includes(v)) v = "home";
-  const view = { home: () => ({ html: home() }), ask: () => ask(a, b, c), review: () => review(a), map: () => mapView(a, b), systems: () => systems(a), breaches: () => breaches(a), docs: () => sources(null), read: () => sources(a), changes: () => changes(a),
+  const view = { home: () => ({ html: home() }), ask: () => ask(a, b, c), review: () => review(a), map: () => mapView(a, b), check: () => checkView(a, b), systems: () => systems(a), breaches: () => breaches(a), docs: () => sources(null), read: () => sources(a), changes: () => changes(a),
     admin: () => admin("admin/" + (a || "access")), eval: () => admin("eval"), chunking: () => admin("chunking"), api: () => admin("api") }[v]();
   const at = HOME[v], M = $("main"), group = v === "read" ? "docs" : v, same = last === group + "|" + who.id, moved = location.hash !== lastHash, pane = () => document.querySelector(".pane");
   const keep = [pane() ? pane().scrollTop : 0, window.scrollY], act = document.activeElement, inside = act && M.contains(act) && act !== M, fid = act && act.id && (inside || act.id === "persona") ? act.id : null, sel = fid && act.selectionStart !== undefined && act.type !== "number" ? [act.selectionStart, act.selectionEnd] : null;
@@ -467,6 +511,8 @@ const DO = {
   keep: d => change(() => ST.keepClause(S, who.id, d.p, now()), "Clause confirmed."),
   undoredline: d => change(() => ST.undoRedline(S, who.id, d.id, now()), "The old wording is back."),
   word: d => { const r = ST.map(S).find(x => x.id === d.id), e = ST.redline(S, r), doc = S.docs.find(x => x.id === e.document); download(`${doc.id}-redline.docx`, DOCX.build(doc, e, P().name, new Date().toISOString().slice(0, 19) + "Z"), "application/vnd.openxmlformats-officedocument.wordprocessingml.document"); },
+  see: d => { deal.seen = deal.seen === d.id ? null : d.id; render(); const r = deal.results.find(x => x.id === deal.seen), at = r && (r.clauses.length ? $("pl-" + r.clauses[0]) : document.querySelector(".pl.new")); if (at) at.scrollIntoView({ block: "center", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" }); },
+  contractword: () => { const c = deal.src.contract, plan = CONTRACT.plan(D.rules, c, deal.results, deal.picked); download(`${c.title.replace(/[^\p{L}\p{N}]+/gu, "-").replace(/^-|-$/g, "").slice(0, 60) || "contract"}-redline.docx`, CONTRACT.build(deal.src, plan, P().name, new Date().toISOString().slice(0, 19) + "Z"), "application/vnd.openxmlformats-officedocument.wordprocessingml.document"); toast("Word file saved."); },
   newsystem: () => { let id; if (change(() => { id = ST.addSystem(S, who.id, now()); })) { location.hash = "systems/" + id; setTimeout(() => { $("sname").focus(); $("sname").select(); }, 30); } },
   sign: d => change(() => ST.sign(S, who.id, d.id, now()), "Assessment signed."),
   newbreach: () => { let id; if (change(() => { id = ST.addBreach(S, who.id, now()); })) { location.hash = "breaches/" + id; setTimeout(() => { $("b-title").focus(); $("b-title").select(); }, 30); } },
@@ -483,10 +529,17 @@ document.addEventListener("submit", e => {
     if (i < 0) { S.asked = [{ q, by: who.id }].concat(S.asked.filter(x => x.q !== q || x.by !== who.id)).slice(0, 10); save(); }
     hush(); location.hash = i < 0 ? "ask/q/" + encodeURIComponent(q) : "ask/" + (i + 1);
   }
+  if (f.dataset.form === "check") {
+    draft = $("paste").value; if (draft.trim().length < 40) { toast("Choose a file or paste the contract first.", false, true); $("paste").focus(); return; }
+    try { take({ contract: CONTRACT.fromText(draft) }); } catch (x) { toast(x.message, false, true); return; }
+    showDeal();
+  }
   if (f.dataset.form === "redline") { const t = $("wording").value; if (change(() => ST.editRedline(S, who.id, f.dataset.id, t))) { editing = null; render(); } }
 });
 document.addEventListener("change", e => {
   const t = e.target, d = t.dataset, [v, id] = parts();
+  if (t.id === "file") { takeFile(t.files[0]); t.value = ""; return; }
+  if (d.fix) { deal.picked = t.checked ? deal.results.map(r => r.id).filter(x => x === d.fix || deal.picked.includes(x)) : deal.picked.filter(x => x !== d.fix); return setTimeout(paint, 0); }
   if (t.id === "persona") return DO.persona({ to: t.value });
   if (v === "systems") {
     if (d.answer) change(() => ST.answer(S, who.id, id, d.answer, t.value, now()), null, true);
@@ -498,6 +551,13 @@ document.addEventListener("change", e => {
     change(() => ST.editBreach(S, who.id, id, d.fact, n ? (t.value === "" ? null : Number(t.value)) : time ? (t.value ? new Date(t.value).getTime() / 1000 : null) : t.value, now()), null, true);
   }
 });
+/* A file can be dropped anywhere on the check page; anywhere else a dropped file must not replace the app. */
+["dragover", "drop"].forEach(k => document.addEventListener(k, e => {
+  if (!e.dataTransfer || ![...e.dataTransfer.types].includes("Files")) return;
+  e.preventDefault(); const here = parts()[0] === "check", box = document.querySelector(".drop");
+  if (box) box.classList.toggle("over", k === "dragover"); if (!here) e.dataTransfer.dropEffect = "none"; else if (k === "drop") takeFile(e.dataTransfer.files[0]);
+}));
+document.addEventListener("dragleave", e => { const box = document.querySelector(".drop"); if (box && !e.relatedTarget) box.classList.remove("over"); });
 document.addEventListener("input", e => { if (e.target.id === "find") { filter = e.target.value; $("toc").innerHTML = contents(parts()[1]); } });
 document.addEventListener("keydown", e => {
   if (e.key === "Escape") return hush();

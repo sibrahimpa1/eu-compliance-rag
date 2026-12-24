@@ -62,7 +62,7 @@ def limits(o, text: str) -> list:
     reviewed isn't how long they are kept, and an extension has its own limit where the law gives one."""
     out, last = [], 0
     for start, end, phrase, hours in spans(text):
-        lead, last = text[last:start], end
+        lead, last = text[max(last, start - 300):start], end
         if (o.max_hours is not None and KEPT.search(lead)) or (o.min_hours is not None and OFTEN.search(lead)):
             continue
         extra = o.extra_hours is not None and EXTENDS.search(lead) is not None

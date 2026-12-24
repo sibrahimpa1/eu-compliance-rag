@@ -23,6 +23,11 @@ against "72 hours" is a conflict. Every open row gets a proposed change: the leg
 of the law brought in, or a new clause where it belongs. The change is tried on a copy and the whole map runs
 again before anyone accepts it. The document's owner decides, can undo, or downloads it for Word with tracked changes.
 
+**A contract check that hands back the Word file.** Drop in a supplier's data processing agreement. It is read against
+what GDPR Articles 28(3) and 33(2) ask for: each point is covered, incomplete, missing or contradicted, with the clause
+that decides it. Tick the changes you want and download the same document with tracked changes, everything else in the
+file untouched. In the demo the file never leaves the browser.
+
 **AI system assessments.** Questions in the order of the AI Act lead to a class, the duties that follow and the
 answers it rests on, each with what a different answer would change. "Not sure" is an answer: the result is then the
 classes still possible. A second person signs, with evidence on every deciding answer.
@@ -34,6 +39,7 @@ which risk, and assembles the notification from the recorded facts. A case can't
 **Changes reopen what rested on them.** When a provision or a clause changes, the approved answers that quote it,
 the signed assessments that rely on it and the clauses that refer to it go back to a person.
 
+![A supplier's contract with the proposed changes in place, next to what it must contain](docs/screenshots/contract.png)
 ![Obligations: a clause that breaks a deadline and the change that fixes it](docs/screenshots/map.png)
 ![An AI system: questions with evidence, and what the answers lead to](docs/screenshots/systems.png)
 ![A breach: facts, the 72-hour clock and the notification](docs/screenshots/breach.png)
@@ -54,6 +60,8 @@ docker compose up --build     # Qdrant and the API on http://localhost:8000, doc
 curl -s localhost:8000/ask -H 'content-type: application/json' \
   -d '{"question": "Do we need to appoint a data protection officer?"}'
 curl -s localhost:8000/api/redlines -H "Authorization: Bearer $LEXRAG_BOOTSTRAP_ADMIN_KEY"
+curl -s localhost:8000/api/contracts/redline -H "Authorization: Bearer $LEXRAG_BOOTSTRAP_ADMIN_KEY" \
+  --data-binary @data/samples/supplier-draft.md -o redline.docx     # or your own .docx
 ```
 
 The first start embeds the law texts, which takes a few minutes on a laptop. Without a model key the API quotes the
@@ -97,7 +105,7 @@ EUR-Lex HTML, company Markdown -> one chunk per paragraph, point, definition or 
   and don't follow redirects.
 - **The demo page** is one file. Its content policy allows only its own script, style and font, and no network calls.
 
-`lexrag/obligations.py`, `redline.py`, `assess.py` and `breach.py` hold the rules, `casework.py` and `service.py`
+`lexrag/obligations.py`, `redline.py`, `contract.py`, `assess.py` and `breach.py` hold the rules, `casework.py` and `service.py`
 who may do what, `platform/` the store, jobs, audit, keys and webhooks, `web/` the demo.
 
 | Endpoint | |
@@ -106,6 +114,7 @@ who may do what, `platform/` the store, jobs, audit, keys and webhooks, `web/` t
 | `POST /api/questions`, `GET /api/answers`, `/api/answers/{key}/evidence`, `/api/export/answers.csv` | Ask as a team member; the log, evidence and export |
 | `GET /api/review`, `POST /api/review/{key}/approve\|reject` | The review queue |
 | `GET /api/obligations`, `/api/redlines`, `PUT /api/redlines/{obligation}`, `POST /api/redlines/{id}/accept\|reject\|undo`, `GET /api/redlines/{id}/docx` | The map and the changes that close its rows |
+| `POST /api/contracts/check`, `/api/contracts/redline` | Check a processor's contract; the Word file with tracked changes. Takes a .docx or text, `?only=` picks the changes. The contract isn't stored |
 | `GET\|POST /api/assessments`, `PATCH /api/assessments/{id}`, `POST /api/assessments/{id}/sign` | AI systems |
 | `GET\|POST /api/breaches`, `PATCH /api/breaches/{id}`, `POST /api/breaches/{id}/notify\|complete\|people\|close` | Breach cases |
 | `POST /api/documents`, `/api/webhooks/documents`, `/api/texts/check` | Bring in a document; compare EUR-Lex with the index |
@@ -134,6 +143,8 @@ a clause it can't read.
 - The law is the Official Journal text, not a consolidated version. The corrections in the demo are samples.
 - The obligation list is a starting set, and clauses are matched by words: a clause that says the same thing in
   unusual words shows as missing.
+- The contract check looks for words too, in English, in the body text of a .docx: not in headers, footnotes or PDFs. "Covered"
+  means the words are there, not that the clause is good. Have a lawyer read the changes before they go out.
 - Recording a notification keeps what was sent and when. It doesn't send anything to an authority.
 - In the demo, answers to the listed questions are samples written for it, other questions return the closest
   passages, and your changes stay in your browser.

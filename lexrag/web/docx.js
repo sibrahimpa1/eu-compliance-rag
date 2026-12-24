@@ -23,12 +23,12 @@ const DOCX = (function (marks) {
   }
   const TABLE = Array.from({ length: 256 }, (_, n) => { for (let k = 0; k < 8; k++) n = n & 1 ? 0xedb88320 ^ (n >>> 1) : n >>> 1; return n >>> 0; });
   const crc = b => { let c = 0xffffffff; for (const x of b) c = TABLE[(c ^ x) & 255] ^ (c >>> 8); return (c ^ 0xffffffff) >>> 0; };
-  /* A zip with stored (uncompressed) entries. */
+  /* A zip with stored (uncompressed) entries, next to entries of another zip carried over as they were packed. */
   function zip(files) {
     const enc = new TextEncoder(), parts = [], dir = []; let at = 0;
     const le = (...xs) => { const b = []; xs.forEach(([v, n]) => { for (let i = 0; i < n; i++) b.push(Math.floor(v / 2 ** (8 * i)) & 255); }); return Uint8Array.from(b); };
-    files.forEach(([name, text]) => {
-      const n = enc.encode(name), d = enc.encode(text), c = crc(d), meta = [[20, 2], [0x800, 2], [0, 2], [0, 2], [33, 2], [c, 4], [d.length, 4], [d.length, 4], [n.length, 2], [0, 2]];
+    files.forEach(([name, text, was]) => {
+      const n = enc.encode(name), d = was ? was.data : enc.encode(text), c = was ? was.crc : crc(d), meta = [[20, 2], [0x800, 2], [was ? was.method : 0, 2], [0, 2], [33, 2], [c, 4], [d.length, 4], [was ? was.size : d.length, 4], [n.length, 2], [0, 2]];
       const h = le([0x04034b50, 4], ...meta);
       parts.push(h, n, d); dir.push(le([0x02014b50, 4], [20, 2], ...meta, [0, 2], [0, 2], [0, 2], [0, 4], [at, 4]), n);
       at += h.length + n.length + d.length;
@@ -39,7 +39,31 @@ const DOCX = (function (marks) {
     all.forEach(b => { out.set(b, i); i += b.length; });
     return out;
   }
-  const build = (doc, edit, author, date) => zip([["[Content_Types].xml", TYPES], ["_rels/.rels", RELS], ["word/document.xml", documentXml(doc, edit, author, date)]]);
-  return { documentXml, build };
+  function unzip(b) {
+    const v = new DataView(b.buffer, b.byteOffset, b.byteLength), out = []; let end = b.length - 22;
+    while (end >= 0 && v.getUint32(end, true) !== 0x06054b50) end--;
+    if (end < 0) throw new Error("not a zip");
+    let at = v.getUint32(end + 16, true);
+    for (let i = v.getUint16(end + 10, true); i > 0; i--) {
+      if (v.getUint32(at, true) !== 0x02014b50) throw new Error("damaged");
+      const n = v.getUint16(at + 28, true), from = v.getUint32(at + 42, true), packed = v.getUint32(at + 20, true), start = from + 30 + v.getUint16(from + 26, true) + v.getUint16(from + 28, true);
+      if (start + packed > b.length || v.getUint16(at + 8, true) & 1) throw new Error("damaged");
+      out.push({ name: new TextDecoder().decode(b.subarray(at + 46, at + 46 + n)), method: v.getUint16(at + 10, true), crc: v.getUint32(at + 16, true), size: v.getUint32(at + 24, true), data: b.subarray(start, start + packed) });
+      at += 46 + n + v.getUint16(at + 30, true) + v.getUint16(at + 32, true);
+    }
+    return out;
+  }
+  /* The text of one entry, never more than max bytes of it, whatever the file says about itself. */
+  async function inflate(f, max) {
+    if (f.size > max) throw new Error("large");
+    if (f.method !== 0 && f.method !== 8) throw new Error("packed another way");
+    const src = new Blob([f.data]).stream(), rd = (f.method ? src.pipeThrough(new DecompressionStream("deflate-raw")) : src).getReader(), parts = []; let n = 0;
+    for (;;) { const { done, value } = await rd.read(); if (done) break; n += value.length; if (n > max) { rd.cancel(); throw new Error("large"); } parts.push(value); }
+    return new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(await new Blob(parts).arrayBuffer());
+  }
+  const pack = xmlText => zip([["[Content_Types].xml", TYPES], ["_rels/.rels", RELS], ["word/document.xml", xmlText]]);
+  const rezip = (files, name, text) => zip(files.map(f => f.name === name ? [name, text] : [f.name, null, f]));
+  const build = (doc, edit, author, date) => pack(documentXml(doc, edit, author, date));
+  return { documentXml, build, unzip, inflate, pack, rezip };
 })(typeof RULES !== "undefined" ? RULES.marks : require("./rules.js").marks);
 if (typeof module !== "undefined") module.exports = DOCX;
