@@ -15,5 +15,9 @@ COPY data/raw ./data/raw
 COPY data/workspace ./data/workspace
 COPY evals ./evals
 
+# the service writes only to /app/var; everything else in the image is read-only for it
+RUN useradd --system --uid 10001 clause && mkdir -p /app/var && chown clause /app/var && chmod -R a+rX /models
+USER clause
+
 EXPOSE 8000
-CMD ["uvicorn", "lexrag.api:app", "--host", "0.0.0.0", "--port", "8000"]
+CMD ["uvicorn", "lexrag.api:app", "--host", "0.0.0.0", "--port", "8000", "--timeout-graceful-shutdown", "20"]

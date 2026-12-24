@@ -2,7 +2,7 @@
 
 - anthropic: Claude through the official SDK, JSON-schema structured output.
 - openai: OpenAI through the official SDK, JSON-schema structured output.
-- replay: recorded model outputs in data/replay.json for the showcase questions (offline demo).
+- replay: sample answers in data/replay.json for the showcase questions (offline demo).
 - extractive: no model at all; quotes the top provisions. The default when no key is set,
   so the API always runs.
 """
@@ -28,11 +28,21 @@ def user_prompt(question: str, sources: str) -> str:
     return f"Sources:\n\n{sources}\n\nQuestion: {question}"
 
 
+def _parsed(text: str) -> dict:
+    try:
+        out = json.loads(text)
+    except ValueError:
+        raise ConnectionError("the model returned an incomplete answer") from None   # retried like an outage
+    if not isinstance(out, dict):
+        raise ConnectionError("the model returned an unexpected answer")
+    return out
+
+
 class AnthropicLLM(LLM):
     def __init__(self, model: str | None = None):
         import anthropic
 
-        self.client = anthropic.Anthropic()
+        self.client = anthropic.Anthropic(timeout=60.0, max_retries=2)
         self.model = model or os.environ.get("LLM_MODEL", "claude-opus-5-5")
         self.effort = os.environ.get("LLM_EFFORT", "medium")
         self.name = f"anthropic:{self.model}"
@@ -49,15 +59,14 @@ class AnthropicLLM(LLM):
         )
         if response.stop_reason == "refusal":
             return {"covered": False, "answer": "The model declined to answer this question.", "citations": []}
-        text = next(b.text for b in response.content if b.type == "text")
-        return json.loads(text)
+        return _parsed("".join(b.text for b in response.content if b.type == "text"))
 
 
 class OpenAILLM(LLM):
     def __init__(self, model: str | None = None):
         from openai import OpenAI
 
-        self.client = OpenAI()
+        self.client = OpenAI(timeout=60.0, max_retries=2)
         self.model = model or os.environ.get("LLM_MODEL", "gpt-4o-mini")
         self.name = f"openai:{self.model}"
 
@@ -68,11 +77,11 @@ class OpenAILLM(LLM):
                       {"role": "user", "content": user_prompt(question, sources)}],
             response_format={"type": "json_schema", "json_schema": {"name": "grounded_answer", "schema": schema, "strict": True}},
         )
-        return json.loads(response.choices[0].message.content)
+        return _parsed(response.choices[0].message.content or "")
 
 
 class ReplayLLM(LLM):
-    """Recorded outputs keyed by question. Citations name provisions by id, so they stay valid
+    """Sample answers keyed by question. Citations name provisions by id, so they stay valid
     whatever order the sources come back in."""
 
     name = "replay"
@@ -91,7 +100,7 @@ class ReplayLLM(LLM):
             return self.fallback.answer(system, question, sources, schema, mapping)
         ids = {c.id: sid for sid, c in mapping.items()}
         if "variants" in rec:
-            # recorded per scope: the first recording whose sources were all in front of the model
+            # one sample per scope: the first whose sources were all in front of the model
             rec = next((v for v in rec["variants"] if all(c["id"] in ids for c in v["citations"])), rec["variants"][-1])
         cites = [{"source": ids.get(c["id"], c["id"]), "quote": c["quote"]} for c in rec["citations"]]
         return {"covered": rec["covered"], "answer": rec["answer"], "citations": cites}

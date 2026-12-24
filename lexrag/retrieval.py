@@ -10,9 +10,11 @@
 from __future__ import annotations
 
 import math
+import os
 import re
 from collections import Counter, defaultdict
 from dataclasses import dataclass, field
+from pathlib import Path
 
 from .corpus import REGULATIONS, Chunk, load
 from .embeddings import Embedder, get_embedder
@@ -155,19 +157,20 @@ def cached_vectors(embedder: Embedder, chunks):
     from .corpus import CORPUS
 
     key = hashlib.sha1((embedder.name + CORPUS.read_text(encoding="utf-8")).encode()).hexdigest()[:16]
-    path = CORPUS.parent / "cache" / f"vectors-{key}.npy"
+    path = Path(os.environ.get("LEXRAG_CACHE") or CORPUS.parent / "cache") / f"vectors-{key}.npy"
     if path.exists():
         return np.load(path)
     vectors = embedder.embed([c.embed_text() for c in chunks])
-    path.parent.mkdir(exist_ok=True)
-    np.save(path, vectors)
+    try:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        np.save(path, vectors)
+    except OSError:
+        pass   # a read-only disk only costs the next start some time
     return vectors
 
 
 class Retriever:
     def __init__(self, embedder: Embedder | None = None, store: VectorStore | None = None, mode: str | None = None):
-        import os
-
         self.chunks = load()
         self.mode = mode or os.environ.get("RETRIEVAL_MODE", "hybrid")
         self.bm25 = BM25(self.chunks)

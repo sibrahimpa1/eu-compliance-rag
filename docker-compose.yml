@@ -4,8 +4,6 @@
 services:
   qdrant:
     image: qdrant/qdrant:v1.13.4
-    ports:
-      - "6333:6333"
     volumes:
       - qdrant_data:/qdrant/storage
 
@@ -14,28 +12,37 @@ services:
     depends_on:
       - qdrant
     ports:
-      - "8000:8000"
+      - "127.0.0.1:8000:8000"     # put a TLS proxy in front before opening it wider
     environment:
       VECTOR_STORE: qdrant
       QDRANT_URL: http://qdrant:6333
       RETRIEVAL_MODE: hybrid
       LEXRAG_DB: /app/var/lexrag.db
+      LEXRAG_CACHE: /app/var/cache
       LLM_PROVIDER: ${LLM_PROVIDER:-}
       LLM_MODEL: ${LLM_MODEL:-}
       ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
       OPENAI_API_KEY: ${OPENAI_API_KEY:-}
       LEXRAG_BOOTSTRAP_ADMIN_KEY: ${LEXRAG_BOOTSTRAP_ADMIN_KEY:-}
+      LEXRAG_EURLEX: ${LEXRAG_EURLEX:-}
+      SLACK_WEBHOOK_URL: ${SLACK_WEBHOOK_URL:-}
       LEXRAG_TRUST_X_USER: ${LEXRAG_TRUST_X_USER:-}
       DOCS_WEBHOOK_SECRET: ${DOCS_WEBHOOK_SECRET:-}
       CLAUSE_WEBHOOK_SECRET: ${CLAUSE_WEBHOOK_SECRET:-}
     volumes:
-      - ./var:/app/var
+      - clause_data:/app/var
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
     healthcheck:
-      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health')"]
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/ready')"]
       interval: 10s
       timeout: 5s
       start_period: 15m
       retries: 6
 
 volumes:
+  clause_data:
   qdrant_data:

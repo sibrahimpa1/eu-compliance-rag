@@ -33,6 +33,7 @@ SOURCES = {
     "GDPR": {"celex": "32016R0679", "name": "Regulation (EU) 2016/679 (GDPR)"},
     "AI Act": {"celex": "32024R1689", "name": "Regulation (EU) 2024/1689 (AI Act)"},
 }
+MAX_PAGE = 20_000_000   # bytes; both regulations are under 2 MB
 HTML_URL = "https://eur-lex.europa.eu/legal-content/EN/TXT/HTML/?uri=CELEX:{celex}"
 
 # "Article 9(1) of Regulation (EU) 2016/679" -> a GDPR reference inside the AI Act
@@ -110,7 +111,9 @@ def split_points(text: str, numbered: bool) -> list:
     else:
         seq, want = [], "a"
         for m in re.finditer(r"(?:^| )\(([a-z])\) ", text):
-            if m.group(1) == want:
+            # "(i)" right after a colon opens a roman sub-list inside the point, as in Article 5(1)(h)
+            nested = m.group(1) == "i" and text[:m.start()].rstrip().endswith(":")
+            if m.group(1) == want and not nested:
                 seq.append(m)
                 want = chr(ord(want) + 1)
     if len(seq) < 2:
@@ -216,6 +219,19 @@ def build(offline: bool = False) -> dict:
                                   "recitals": sum(1 for c in chunks if c["kind"] == "recital")}
     CORPUS.write_text(json.dumps(corpus, ensure_ascii=False, indent=0))
     return corpus
+
+
+def fetch_texts(opener=urllib.request.urlopen) -> dict:
+    """{provision id: text} as EUR-Lex serves it now, without touching the files in data/."""
+    out = {}
+    for reg, meta in SOURCES.items():
+        req = urllib.request.Request(HTML_URL.format(celex=meta["celex"]), headers={"User-Agent": "lexrag-ingest/0.1"})
+        with opener(req, timeout=60) as resp:
+            body = resp.read(MAX_PAGE + 1)
+        if len(body) > MAX_PAGE or b'class="eli-subdivision"' not in body:
+            raise ConnectionError(f"{meta['celex']}: EUR-Lex returned an unexpected page")
+        out.update({c["id"]: c["text"] for c in parse(reg, body.decode("utf-8"))})
+    return out
 
 
 def main(argv=None) -> int:

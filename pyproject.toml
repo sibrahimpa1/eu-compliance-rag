@@ -1,12 +1,15 @@
 [project]
 name = "lexrag"
-version = "0.1.0"
+version = "0.2.0"
 description = "RAG service that answers GDPR and EU AI Act questions with verified article citations"
 requires-python = ">=3.9"
 license = {text = "MIT"}
 
 [tool.setuptools]
-packages = ["lexrag"]
+packages = ["lexrag", "lexrag.platform"]
+
+[tool.setuptools.package-data]
+lexrag = ["web/*"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

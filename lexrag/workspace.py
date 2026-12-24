@@ -32,6 +32,7 @@ COLLECTIONS = {
 }
 REF = re.compile(r"Article (\d+)((?:\(\w+\))*)\s+(?:of\s+)?(?:the\s+)?(GDPR|AI Act)")
 HEAD = re.compile(r"^##\s+(\d+)\.\s+(.+)$")
+DOC_ID = re.compile(r"^[a-z0-9]+(-[a-z0-9]+)*$")
 CLAUSE = re.compile(r"^(\d+)\.(\d+)\s+(.+)$")
 
 
@@ -92,6 +93,10 @@ def parse(text: str) -> Document:
             raise ParseError(f"front matter needs {key}")
     if meta["collection"] not in COLLECTIONS or meta["collection"] == LAW:
         raise ParseError(f"unknown collection {meta['collection']!r}")
+    if not DOC_ID.match(meta["id"]) or len(meta["id"]) > 60:
+        raise ParseError("id may use lower-case letters, digits and single hyphens, up to 60 characters")
+    if not re.match(r"^[1-9]\d{0,5}$", meta["version"]):
+        raise ParseError("version must be a whole number from 1")
     doc = Document(id=meta["id"], title=meta["title"], collection=meta["collection"], owner=meta["owner"],
                    version=int(meta["version"]), effective=meta.get("effective", ""), source=meta.get("source", "upload"), text=text)
     section, heading, loose = None, "", []
@@ -153,15 +158,23 @@ class Workspace:
         self.doc_of = {c.id: d for d in self.docs.values() for c in d.chunks}
         self.bm25 = BM25(self.chunks) if self.chunks else None
 
+    def check(self, doc: Document) -> None:
+        """Refuse a document whose clause ids belong to another document. Access is decided per clause
+        id, so a clash could show a contract clause under a policy's access rules."""
+        for c in doc.chunks:
+            other = self.doc_of.get(c.id)
+            if other and other.id != doc.id:
+                raise ParseError(f"clause id {c.id} already belongs to {other.title}")
+
     def upsert(self, doc: Document) -> dict:
         """Replace a document. Returns which clauses were added, changed or removed."""
+        self.check(doc)
         old = self.docs.get(doc.id)
         before = {c.id: c.text for c in old.chunks} if old else {}
         after = {c.id: c.text for c in doc.chunks}
-        self.docs[doc.id] = doc
-        for cid in after:
-            if cid not in before or after[cid] != before[cid]:
-                self.clause_at[cid] = doc.updated_at
+        # new objects, never edits in place: a search holding the old ones keeps a consistent view
+        self.docs = {**self.docs, doc.id: doc}
+        self.clause_at = {**self.clause_at, **{cid: doc.updated_at for cid in after if after[cid] != before.get(cid)}}
         self._index()
         return {"added": sorted(set(after) - set(before)), "removed": sorted(set(before) - set(after)),
                 "changed": sorted(k for k in set(after) & set(before) if after[k] != before[k]), "new": old is None}

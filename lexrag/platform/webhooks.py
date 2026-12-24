@@ -34,4 +34,7 @@ def verify(header, body, secret, now, tolerance=300):
 
 
 def envelope(event, data, at):
-    return json.dumps({"event": event, "at": int(at), "data": data}, sort_keys=True, ensure_ascii=False).encode()
+    """The body of one event. Its id is the same on every retry, so a receiver can drop repeats."""
+    raw = {"event": event, "at": int(at), "data": data}
+    eid = hashlib.sha256(json.dumps(raw, sort_keys=True).encode()).hexdigest()[:20]
+    return json.dumps(dict(raw, id=eid), sort_keys=True, ensure_ascii=False).encode()

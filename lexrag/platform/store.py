@@ -6,6 +6,7 @@ import os
 import sqlite3
 import threading
 import time
+from contextlib import contextmanager
 
 SCHEMA = [
     """CREATE TABLE IF NOT EXISTS records (
@@ -38,6 +39,8 @@ MIGRATIONS = [
             PRIMARY KEY (source, event_id))"""]),
     (4, ["CREATE INDEX IF NOT EXISTS records_updated ON records (collection, updated_at)",
          "CREATE INDEX IF NOT EXISTS audit_action ON audit (action, seq)"]),
+    # a running job is leased; when its worker dies, another one takes it after the lease ends
+    (5, ["ALTER TABLE jobs ADD COLUMN lease_until REAL"]),
 ]
 SCHEMA_VERSION = MIGRATIONS[-1][0]
 
@@ -53,7 +56,11 @@ class Store:
             os.makedirs(os.path.dirname(os.path.abspath(path)), exist_ok=True)
         self.db = sqlite3.connect(path, check_same_thread=False, isolation_level=None)
         self.db.row_factory = sqlite3.Row
+        self.db.execute("PRAGMA busy_timeout=5000")
+        if path != ":memory:":
+            self.db.execute("PRAGMA journal_mode=WAL")
         self.lock = threading.RLock()
+        self._depth = 0
         self.migrate()
 
     def migrate(self):
@@ -85,6 +92,26 @@ class Store:
     def x(self, sql, args=()):
         with self.lock:
             return self.db.execute(sql, args)
+
+    @contextmanager
+    def tx(self):
+        """All or nothing: every write inside commits together or not at all. Nested calls join the
+        outer transaction. The lock is held throughout, so other threads never see half of it."""
+        with self.lock:
+            if self._depth:
+                yield
+                return
+            self.db.execute("BEGIN IMMEDIATE")
+            self._depth = 1
+            try:
+                yield
+            except BaseException:
+                self.db.execute("ROLLBACK")
+                raise
+            else:
+                self.db.execute("COMMIT")
+            finally:
+                self._depth = 0
 
     # records
     def put(self, collection, id, data, status=None, expect_version=None):

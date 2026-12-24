@@ -66,13 +66,15 @@ Around `/ask` is a small production-shaped service (`lexrag/service.py`, `lexrag
 - **Questions as jobs.** Each question is a background job keyed by asker, question and day, so a double submit is answered once and a model outage retries with backoff. Every answer is audited with what it cited and any quote that failed the check.
 - **A review queue decided by code.** An answer goes to the compliance lead when it isn't covered, when a citation failed the quote check, or when it cites a high-stakes provision (AI Act Article 5, Article 6 or Annex III; GDPR Article 9 or 22). Nobody approves the answer to their own question.
 - **An answer library.** An approved answer is reused for the same question without a model call, and every quote in it is checked again against the current text first.
-- **A watch on the official texts.** A nightly job compares EUR-Lex with the index provision by provision. A changed provision is re-indexed on its own job, and every reviewed answer citing it is marked stale and goes back for review, with its quotes checked against the new wording. The demo replays a corrigendum to AI Act Articles 4 and 26(2).
-- **Roles and a hash-chained audit log.** Each entry carries the hash of the one before, so an edited or deleted entry breaks the chain.
+- **A watch on the official texts.** With `LEXRAG_EURLEX=live` a nightly job compares EUR-Lex with the index provision by provision; without it the check replays a sample corrigendum. If more than a few dozen provisions differ, the page itself changed and nothing is applied. A changed provision is re-indexed on its own job, and every reviewed answer citing it is marked stale and goes back for review, with its quotes checked against the new wording. The demo replays a corrigendum to AI Act Articles 4 and 26(2).
+- **Roles and a hash-chained audit log.** Each entry carries the hash of the one before and the newest hash is kept apart, so an edited, deleted or cut-off entry shows. The hashes aren't keyed: copy the head elsewhere if you need proof against someone who can write to the database.
+- **Access follows the text.** An approved answer, a flag, an evidence pack or an obligation row that rests on a collection a team can't read is withheld or stripped of that text, not only the search results.
+- **Work survives a crash.** A background worker leases each job; if it dies, the job is taken again. Changes to a document or a provision commit as one.
 - **API keys and rate limits.** Every `/api` route takes `Authorization: Bearer clk_...`. Keys are issued by an admin, stored only as a SHA-256, revocable, and limited per key (a token bucket; a refused request gets `429` with `Retry-After`). Behind an SSO proxy, `LEXRAG_TRUST_X_USER=1` accepts the proxy's `X-User` header instead.
-- **Outbound webhooks.** Approved and stale answers, flagged clauses, obligation changes and document updates are posted to the client's endpoint with an `X-Clause-Signature` header, as retried jobs.
+- **Outbound webhooks.** Set `CLAUSE_WEBHOOK_SECRET` and approved and stale answers, flagged clauses, obligation changes and document updates are posted to your endpoint with an `X-Clause-Signature` header, as retried jobs. Targets must be public https addresses: private ranges are refused after DNS resolves, and redirects aren't followed.
 - **Exports.** The question log as CSV, and an evidence pack per answer: its quotes, the hash of each cited text, whether each quote is still in today's text, and its audit trail.
 - **Settings with types and ranges**, paged and filtered lists, and **numbered migrations** recorded in `schema_migrations`.
-- **Adapters with mocks** for EUR-Lex, Claude, Qdrant, Slack, the document sources and outbound webhooks, **structured JSON logs**, and SQLite for the service's own state (`LEXRAG_DB`).
+- **Adapters with mocks** for every integration (EUR-Lex, Slack and the outbound webhooks also have live clients), **structured JSON logs**, and SQLite for the service's own state (`LEXRAG_DB`).
 
 ![Review: the queue, decisions and asked before](docs/screenshots/review.png)
 
@@ -99,7 +101,8 @@ collection, Jonas (HR) reads policies and HR procedures, and Ana (Sales) reads t
 | `GET\|POST /api/keys`, `DELETE /api/keys/{id}`, `GET /api/settings` | API keys (admin); settings with their types and ranges |
 | `POST /api/review/{key}/approve\|reject` | Compliance lead only |
 | `POST /api/texts/check` | Compare EUR-Lex with the index; changed provisions re-index |
-| `GET /api/jobs`, `/api/errors`, `/api/audit`, `/api/logs`, `/health` | Admin |
+| `GET /api/status`, `/api/jobs`, `/api/errors`, `/api/audit`, `/api/logs` | Compliance lead, admin, auditor |
+| `GET /health`, `/ready` | The process is up; the database, index and worker are ready. No key, no details |
 | `POST /api/errors/{job}/retry\|drop`, `PUT /api/settings/{key}`, `POST /api/worker/run` | Admin |
 
 ## Run it
@@ -110,6 +113,7 @@ docker compose up --build     # Qdrant + the API on http://localhost:8000 (docs 
 ```
 
 ```bash
+# /ask is open while no paid model is configured; with an API key for one it needs a Clause key too
 curl -s localhost:8000/ask -H 'content-type: application/json' \
   -d '{"question": "Do we need to appoint a data protection officer?"}'
 curl -s localhost:8000/api/obligations -H "Authorization: Bearer $LEXRAG_BOOTSTRAP_ADMIN_KEY"
@@ -144,7 +148,7 @@ Two environment variables choose the model:
 |---|---|---|
 | `anthropic` | `ANTHROPIC_API_KEY` | `claude-opus-5-5` (server-side refusal fallback on) |
 | `openai` | `OPENAI_API_KEY` | `gpt-4o-mini` |
-| `replay` | nothing | recorded answers for the demo questions |
+| `replay` | nothing | sample answers for the demo questions |
 | `extractive` | nothing | no model; quotes the top provisions |
 
 If `LLM_PROVIDER` is left empty, the service picks whichever key is present. Both providers use
@@ -278,7 +282,8 @@ checks the citation.
   with corrigenda.
 - Rules that sit in other law, such as the ePrivacy rules on marketing emails or national
   implementing law, are outside the corpus. The answers say so.
-- The demo page shows recorded answers for the showcase questions, labelled as such.
+- The demo page shows sample answers for the showcase questions (`data/replay.json`), written for the demo
+  rather than returned by a model call.
   Retrieval, the citation check, team access, the obligation map and the evals on that page are real runs.
 - Company documents are matched with keyword search (BM25 with a small synonym list); the law also
   uses dense vectors. The obligation list covers nine obligations as a starting set, not a full

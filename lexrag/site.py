@@ -94,7 +94,7 @@ def law_pages(ids, b, ws) -> dict:
 
 def svc_payload() -> dict:
     """The service run (questions, review, library, the corrigendum, jobs, audit) for the Review and
-    Admin pages. Runs on keyword retrieval with recorded answers, so it is the same on every build."""
+    Admin pages. Runs on keyword retrieval with sample answers, so it is the same on every build."""
     import time as _t
 
     from .corpus import by_id
@@ -163,7 +163,7 @@ TEMPLATE = r"""<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Clause: compliance answers from the law and your own documents</title>
 <style>/*__style.css__*/</style></head><body>
-<div class="banner">Demo on synthetic data: a fictional company's policies and contracts next to the official GDPR and AI Act texts. Answers shown are recorded; retrieval, quote checks, team access and the obligation map are real runs.</div>
+<div class="banner">Demo on synthetic data: a fictional company's policies and contracts next to the official GDPR and AI Act texts. Answers are samples written for the demo; retrieval, quote checks, team access and the obligation map are real runs.</div>
 <div class="book"><aside class="toc" id="toc" aria-label="Contents"></aside><main class="page" id="page"></main></div>
 <div id="coach"></div>
 <script>const D=/*__DATA__*/null;</script>

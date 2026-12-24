@@ -6,7 +6,12 @@ workspace collections with team access, the obligation map, roles and the audit 
 
 Every /api route needs `Authorization: Bearer clk_...` (keys are issued by an admin, stored hashed,
 revocable, and rate limited per key). Behind an SSO proxy, LEXRAG_TRUST_X_USER=1 accepts the
-proxy's X-User header instead. The document webhook is signed instead of keyed.
+proxy's X-User header instead. The document webhook is signed instead of keyed. /ask is open, with a
+rate limit per address, only while no paid model is configured; with one, it needs a key too.
+
+Environment: LEXRAG_WORKER=0 turns the background worker off, LEXRAG_EURLEX=live compares with the real
+EUR-Lex every night (otherwise the check replays a sample corrigendum), CLAUSE_WEBHOOK_SECRET turns on
+outbound webhooks, SLACK_WEBHOOK_URL sends review notices to Slack.
 
     POST /api/questions                    {"question": ...}: answered, or held for review
     GET  /api/answers, /api/review, /api/library
@@ -17,17 +22,20 @@ proxy's X-User header instead. The document webhook is signed instead of keyed.
 """
 from __future__ import annotations
 
+import json
 import os
 import time
 from contextlib import asynccontextmanager
-from typing import List
+from typing import Any, List, Optional
 
-from fastapi import Body, Depends, FastAPI, Header, HTTPException, Query, Request
-from fastapi.responses import PlainTextResponse
+from fastapi import Depends, FastAPI, Header, HTTPException, Query, Request
+from fastapi.responses import JSONResponse, PlainTextResponse
 from pydantic import BaseModel, Field
 
 from .answer import Answerer
 from .corpus import sources
+from .platform.http import Guards
+from .platform.worker import Worker
 from .retrieval import Retriever
 
 state: dict = {}
@@ -45,21 +53,61 @@ async def lifespan(app: FastAPI):
     db = os.environ.get("LEXRAG_DB", ":memory:")
     if db != ":memory:":
         os.makedirs(os.path.dirname(db) or ".", exist_ok=True)
+    live = os.environ.get("LEXRAG_EURLEX") == "live"
     svc = Service(Store(db), retriever, state["answerer"].llm,
                   docs_secret=os.environ.get("DOCS_WEBHOOK_SECRET") or None,
-                  out_secret=os.environ.get("CLAUSE_WEBHOOK_SECRET") or "whsec_out_demo")
+                  out_secret=os.environ.get("CLAUSE_WEBHOOK_SECRET") or None,     # no secret, no events
+                  adapters=live_adapters(live))
     if os.environ.get("LEXRAG_BOOTSTRAP_ADMIN_KEY"):
         svc.keys.issue("ida", "bootstrap", actor="system", token=os.environ["LEXRAG_BOOTSTRAP_ADMIN_KEY"])
     state["svc"] = svc
+    if os.environ.get("LEXRAG_WORKER", "1") != "0":
+        state["worker"] = Worker(svc.jobs, svc.s.clock, nightly=svc.nightly_check if live else None,
+                                 hour=lambda: svc.s.setting("check_hour_utc")).start()
     yield
+    if state.get("worker"):
+        state["worker"].stop()
     state.clear()
 
 
-app = FastAPI(title="EU compliance assistant (GDPR + AI Act)", version="0.1.0", lifespan=lifespan)
+def live_adapters(eurlex: bool) -> dict:
+    from .platform.adapters import Mock
+    from .platform.outbound import LivePost
+    out = {}
+    if eurlex:
+        from .ingest import fetch_texts
+        out["EUR-Lex"] = Mock("EUR-Lex", {"fetch": lambda **k: fetch_texts()}, mode="live")
+    if os.environ.get("CLAUSE_WEBHOOK_SECRET"):
+        out["Outbound webhooks"] = LivePost("Outbound webhooks")
+    if os.environ.get("SLACK_WEBHOOK_URL"):
+        out["Slack"] = LivePost("Slack", url=os.environ["SLACK_WEBHOOK_URL"])
+    return out
+
+
+app = FastAPI(title="EU compliance assistant (GDPR + AI Act)", version="0.2.0", lifespan=lifespan)
+app.add_middleware(Guards)
 
 
 class AskRequest(BaseModel):
     question: str = Field(min_length=5, max_length=1000)
+
+
+class Decision(BaseModel):
+    note: str = Field(default="", max_length=2000)
+    version: Optional[int] = None
+
+
+class DocumentIn(BaseModel):
+    text: str = Field(min_length=1, max_length=500_000)
+
+
+class SettingIn(BaseModel):
+    value: Any = None
+
+
+class KeyIn(BaseModel):
+    user: str = Field(max_length=60)
+    label: str = Field(default="", max_length=120)
 
 
 class Citation(BaseModel):
@@ -88,18 +136,22 @@ class AskResponse(BaseModel):
     note: str
 
 
-@app.post("/ask", response_model=AskResponse)
-def ask(req: AskRequest) -> dict:
-    return state["answerer"].ask(req.question.strip()).to_dict()
-
-
 @app.get("/health")
 def health() -> dict:
-    r = state["retriever"]
-    return {"ok": True, "mode": r.mode, "chunks": len(r.chunks), "provider": state["answerer"].llm.name,
-            "store": type(r.store).__name__ if r.store else None, "jobs": state["svc"].jobs.counts(),
-            "audit": state["svc"].audit.verify(), "integrations": state["svc"].integrations(),
-            "schema_version": state["svc"].s.schema_version()}
+    """The process is up. Says nothing about the inside: it needs no key."""
+    return {"ok": True}
+
+
+@app.get("/ready")
+def ready() -> JSONResponse:
+    """The database answers, the index is loaded and the worker is running."""
+    try:
+        s = _svc()
+        s.s.x("SELECT 1").fetchone()
+        ok = bool(s.retriever.chunks) and (state.get("worker") is None or state["worker"].alive())
+    except Exception:  # noqa: BLE001 - any failure here means not ready
+        ok = False
+    return JSONResponse({"ready": ok}, 200 if ok else 503)
 
 
 @app.get("/sources")
@@ -113,12 +165,15 @@ def _svc():
 
 def _guard(fn, *a):
     from .platform.auth import Forbidden
+    from .platform.store import Conflict
     try:
         return fn(*a)
     except Forbidden as e:
         raise HTTPException(403, str(e))
     except KeyError:
         raise HTTPException(404, "Not found.")
+    except Conflict as e:
+        raise HTTPException(409, str(e))
     except ValueError as e:
         raise HTTPException(409, str(e))
 
@@ -133,26 +188,55 @@ def actor(authorization: str = Header(default=""), x_user: str = Header(default=
             raise HTTPException(401, "Unknown or revoked API key.")
         bucket, user = who["key_id"], who["user"]
     elif x_user and os.environ.get("LEXRAG_TRUST_X_USER") == "1":
+        if x_user not in s.roles.users:
+            raise HTTPException(401, "Unknown user.")
         bucket, user = "user:" + x_user, x_user
     else:
         raise HTTPException(401, "Send Authorization: Bearer <API key>.")
-    ok, wait = s.limiter.take(bucket)
-    if not ok:
-        raise HTTPException(429, "Rate limit reached for this key.", headers={"Retry-After": str(wait)})
+    _spend(bucket)
     return user
 
 
+def _spend(bucket):
+    ok, wait = _svc().limiter.take(bucket)
+    if not ok:
+        raise HTTPException(429, "Rate limit reached.", headers={"Retry-After": str(wait)})
+
+
 def _read(user):
-    _guard(_svc().roles.require, user, "read")
+    _guard(_svc()._require, user, "read")
+
+
+def _ops(user):
+    _guard(_svc()._require, user, "ops.read")
+
+
+@app.post("/ask", response_model=AskResponse)
+def ask(req: AskRequest, request: Request, authorization: str = Header(default=""), x_user: str = Header(default="")) -> dict:
+    free = _svc().llm.name.split(":")[0] in ("extractive", "replay")
+    if free and not authorization:
+        _spend("ip:" + (request.client.host if request.client else "?"))
+    else:
+        _guard(_svc()._require, actor(authorization, x_user), "ask")
+    return Answerer(_svc().retriever, _svc().llm).ask(req.question.strip()).to_dict()
+
+
+@app.get("/api/status")
+def api_status(user: str = Depends(actor)) -> dict:
+    _ops(user)
+    s, r = _svc(), state["retriever"]
+    return {"mode": r.mode, "chunks": len(r.chunks), "provider": s.llm.name, "store": type(r.store).__name__ if r.store else None,
+            "jobs": s.jobs.counts(), "audit": s.audit.verify(), "integrations": s.integrations(), "schema_version": s.s.schema_version()}
 
 
 @app.post("/api/questions")
-def api_question(body: dict = Body(...), user: str = Depends(actor)) -> dict:
+def api_question(body: AskRequest, user: str = Depends(actor)) -> dict:
     s = _svc()
-    q = str(body.get("question", "")).strip()
+    q = body.question.strip()
     job = _guard(s.ask, user, q, time.strftime("%Y-%m-%d"))
-    s.jobs.run_due()
-    return {"job": job, "answer": s.s.get("answers", s.jobs.get(job["id"])["payload"]["key"]), "asked_before": s.similar(q)}
+    s.jobs.run_due(limit=1, only=job["id"])     # answer this one now; the worker takes the rest
+    rec = s.s.get("answers", s.jobs.get(job["id"])["payload"]["key"])
+    return {"job": job, "answer": rec and s.redact(user, rec), "asked_before": s.similar(q, user=user)}
 
 
 @app.get("/api/answers")
@@ -174,28 +258,26 @@ def api_export(user: str = Depends(actor)):
 
 @app.get("/api/review")
 def api_review(user: str = Depends(actor)) -> list:
-    _read(user)
-    return [a for a in _svc().answers() if a["_status"] in ("in review", "stale")]
+    return _guard(_svc().review_queue, user)
 
 
 @app.post("/api/review/{key}/{what}")
-def api_decide(key: str, what: str, body: dict = Body(default={}), user: str = Depends(actor)) -> dict:
+def api_decide(key: str, what: str, body: Decision = Decision(), user: str = Depends(actor)) -> dict:
     if what not in ("approve", "reject"):
         raise HTTPException(404, "Use approve or reject.")
-    _guard(_svc().decide, user, key, what == "approve", body.get("note", ""))
-    return _svc().s.get("answers", key)
+    _guard(_svc().decide, user, key, what == "approve", body.note, body.version)
+    return _svc().redact(user, _svc().s.get("answers", key))
 
 
 @app.get("/api/library")
 def api_library(user: str = Depends(actor)) -> list:
-    _read(user)
-    return _svc().s.list("library", limit=1000)
+    return _guard(_svc().library, user)
 
 
 @app.get("/api/library/similar")
-def api_similar(q: str, user: str = Depends(actor)) -> list:
+def api_similar(q: str = Query(max_length=1000), user: str = Depends(actor)) -> list:
     _read(user)
-    return _svc().similar(q)
+    return _svc().similar(q, user=user)
 
 
 @app.get("/api/collections")
@@ -231,8 +313,8 @@ def api_clause(chunk_id: str, user: str = Depends(actor)) -> dict:
 
 
 @app.post("/api/documents", status_code=202)
-def api_ingest(body: dict = Body(...), user: str = Depends(actor)) -> dict:
-    return _guard(_svc().ingest, user, str(body.get("text", "")))
+def api_ingest(body: DocumentIn, user: str = Depends(actor)) -> dict:
+    return _guard(_svc().ingest, user, body.text)
 
 
 @app.post("/api/webhooks/documents", status_code=202)
@@ -243,8 +325,8 @@ async def api_doc_webhook(request: Request, x_clause_signature: str = Header(def
         return _svc().document_webhook(body, x_clause_signature)
     except BadSignature as e:
         raise HTTPException(401, str(e))
-    except (ValueError, KeyError) as e:
-        raise HTTPException(400, f"Bad payload: {e}")
+    except ValueError as e:
+        raise HTTPException(400, "The body isn't valid JSON." if isinstance(e, (json.JSONDecodeError, UnicodeDecodeError)) else str(e))
 
 
 @app.get("/api/obligations")
@@ -256,13 +338,12 @@ def api_obligations(user: str = Depends(actor)) -> dict:
 
 @app.get("/api/flags")
 def api_flags(user: str = Depends(actor)) -> list:
-    _read(user)
-    return _svc().flags()
+    return _guard(_svc().flags_for, user)
 
 
 @app.post("/api/flags/{fid}/resolve")
-def api_resolve(fid: str, body: dict = Body(default={}), user: str = Depends(actor)) -> dict:
-    _guard(_svc().resolve_flag, user, fid, body.get("note", ""))
+def api_resolve(fid: str, body: Decision = Decision(), user: str = Depends(actor)) -> dict:
+    _guard(_svc().resolve_flag, user, fid, body.note)
     return _svc().s.get("flags", fid)
 
 
@@ -273,19 +354,19 @@ def api_check(user: str = Depends(actor)) -> dict:
 
 @app.post("/api/worker/run")
 def api_worker(user: str = Depends(actor)) -> list:
-    _read(user)
+    _guard(_svc()._require, user, "worker.run")
     return _svc().jobs.run_due()
 
 
 @app.get("/api/jobs")
 def api_jobs(user: str = Depends(actor)) -> list:
-    _read(user)
+    _ops(user)
     return _svc().jobs.list(limit=200)
 
 
 @app.get("/api/errors")
 def api_errors(user: str = Depends(actor)) -> list:
-    _read(user)
+    _ops(user)
     return _svc().jobs.list("dead")
 
 
@@ -300,26 +381,26 @@ def api_error_action(job_id: int, what: str, user: str = Depends(actor)) -> dict
 @app.get("/api/settings")
 def api_settings(user: str = Depends(actor)) -> dict:
     from .service import DEFAULT_SETTINGS, SETTINGS_SPEC
-    _read(user)
+    _ops(user)
     spec = {k: {"type": t.__name__, "allowed": list(r) if isinstance(r, tuple) else r} for k, (t, r) in SETTINGS_SPEC.items()}
     return {"values": {k: _svc().s.setting(k) for k in DEFAULT_SETTINGS}, "spec": spec, "schema_version": _svc().s.schema_version()}
 
 
 @app.put("/api/settings/{key}")
-def api_setting(key: str, body: dict = Body(...), user: str = Depends(actor)) -> dict:
-    _guard(_svc().update_setting, user, key, body.get("value"))
+def api_setting(key: str, body: SettingIn, user: str = Depends(actor)) -> dict:
+    _guard(_svc().update_setting, user, key, body.value)
     return {"key": key, "value": _svc().s.setting(key)}
 
 
 @app.get("/api/keys")
 def api_keys(user: str = Depends(actor)) -> list:
-    _guard(_svc().roles.require, user, "keys.manage")
+    _guard(_svc()._require, user, "keys.manage")
     return _svc().keys.list()
 
 
 @app.post("/api/keys", status_code=201)
-def api_issue_key(body: dict = Body(...), user: str = Depends(actor)) -> dict:
-    return _guard(_svc().issue_key, user, str(body.get("user", "")), str(body.get("label", "")))
+def api_issue_key(body: KeyIn, user: str = Depends(actor)) -> dict:
+    return _guard(_svc().issue_key, user, body.user, body.label)
 
 
 @app.delete("/api/keys/{key_id}")
@@ -330,11 +411,11 @@ def api_revoke_key(key_id: str, user: str = Depends(actor)) -> dict:
 
 @app.get("/api/audit")
 def api_audit(action: str = Query(default=None), offset: int = 0, limit: int = 50, user: str = Depends(actor)) -> dict:
-    _read(user)
+    _ops(user)
     rows = _svc().audit.entries(limit=100000)
     if action:
         rows = [r for r in rows if r["action"] == action]
-    limit = max(1, min(limit, 200))
+    offset, limit = max(0, offset), max(1, min(limit, 200))
     return {"entries": rows[offset:offset + limit], "total": len(rows), "next": offset + limit if offset + limit < len(rows) else None,
             "verify": _svc().audit.verify()}
 
@@ -342,5 +423,5 @@ def api_audit(action: str = Query(default=None), offset: int = 0, limit: int = 5
 @app.get("/api/logs")
 def api_logs(user: str = Depends(actor)) -> list:
     from .platform.logs import RECENT
-    _read(user)
+    _ops(user)
     return list(RECENT)

@@ -4,6 +4,8 @@ import threading
 
 
 class RateLimiter:
+    MAX_BUCKETS = 10_000
+
     def __init__(self, per_minute, clock):
         self.per_minute, self.clock, self.buckets, self.lock = per_minute, clock, {}, threading.Lock()
 
@@ -12,6 +14,8 @@ class RateLimiter:
         rate = self.per_minute() if callable(self.per_minute) else self.per_minute
         now = self.clock()
         with self.lock:
+            if len(self.buckets) > self.MAX_BUCKETS:   # a bucket idle for a minute is full again: forget it
+                self.buckets = {k: v for k, v in self.buckets.items() if now - v[1] < 60}
             tokens, last = self.buckets.get(key, (float(rate), now))
             tokens = min(float(rate), tokens + (now - last) * rate / 60.0)
             if tokens >= 1:

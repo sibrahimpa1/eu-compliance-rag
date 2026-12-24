@@ -136,4 +136,5 @@ def test_api_service_routes(monkeypatch):
         c.post("/api/worker/run", headers={"X-User": "ida"})
         jobs = c.get("/api/jobs", headers={"X-User": "paul"}).json()
         assert {j["status"] for j in jobs if j["kind"] == "chunk.reindex"} == {"done"}
-        assert c.get("/health").json()["audit"]["ok"]
+        assert c.get("/health").json() == {"ok": True}                       # open to anyone, so it says nothing else
+        assert c.get("/api/status", headers={"X-User": "paul"}).json()["audit"]["ok"]

@@ -286,7 +286,7 @@ def test_api_needs_a_key_and_enforces_team_access(monkeypatch):
         assert codes[-1] == 429
         r = cl.get("/api/library", headers=H(ana))
         assert r.status_code == 429 and int(r.headers["Retry-After"]) >= 1
-        assert cl.get("/health").json()["schema_version"] == SCHEMA_VERSION
+        assert cl.get("/api/status", headers=H(ida)).json()["schema_version"] == SCHEMA_VERSION
 
 
 def test_demo_tells_the_round_two_story():
